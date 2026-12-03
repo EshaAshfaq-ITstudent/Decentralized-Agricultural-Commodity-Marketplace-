@@ -1,6 +1,7 @@
+import { deadlineFromLatest, localChainTime, parseTotalEth } from "../frontend/src/local-auction.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { once } from "node:events";
+import { on, once } from "node:events";
 import { Contract, JsonRpcProvider, id } from "ethers";
 import WebSocket from "ws";
 
@@ -39,7 +40,7 @@ const reportHash = id("report");
 const item = await post("/inspections", { lotRef }, buyerToken, 201);
 await post("/inspections/" + item.id + "/approve", { reportHash }, buyerToken, 403);
 await post("/inspections/" + item.id + "/approve", { reportHash }, inspectorToken);
-const now = (await provider.getBlock("latest")).timestamp;
+const now = localChainTime((await provider.getBlock("latest")).timestamp);
 const issued = await (await registry.connect(inspector).issue(lotRef, reportHash, now + 3600)).wait();
 const saved = await post("/inspections/" + item.id + "/certificate", { transactionHash: issued.hash }, inspectorToken);
 assert.equal(saved.status, "CERTIFIED");
@@ -64,16 +65,23 @@ if (sample) {
   console.log("Authenticated prediction on a real WheatVision sample verified.");
 }
 
+const forward = deployment.contracts.ForwardAuction;
+const market = new Contract(forward.address, forward.abi, admin);
+const created = await (await market.create(lotRef, deadlineFromLatest(now, 3600), parseTotalEth("0.4"))).wait();
+const auctionId = market.interface.parseLog(created.logs[0]).args.id;
 const ws = new WebSocket("ws://127.0.0.1:3001/bids", { origin: process.env.AGROTRUST_UI_ORIGIN ?? "http://127.0.0.1:5173" });
 try {
   await once(ws, "open");
-  const update = once(ws, "message", { signal: AbortSignal.timeout(20000) });
-  const forward = deployment.contracts.ForwardAuction;
-  const market = new Contract(forward.address, forward.abi, admin);
-  const created = await (await market.create(lotRef, now + 3600, 100)).wait();
-  const auctionId = market.interface.parseLog(created.logs[0]).args.id;
-  await (await market.connect(buyer).bid(auctionId, 110)).wait();
-  const [message] = await update;
-  assert.equal(JSON.parse(message.toString()).id, String(auctionId));
+  const stream = on(ws, "message", { signal: AbortSignal.timeout(20000) });
+  try {
+    const bid = await (await market.connect(buyer).bid(auctionId, parseTotalEth("0.45"))).wait();
+    for await (const [message] of stream) {
+      const event = JSON.parse(message.toString());
+      if (event.transactionHash !== bid.hash) continue;
+      assert.equal(event.id, String(auctionId));
+      assert.equal(event.price, String(parseTotalEth("0.45")));
+      break;
+    }
+  } finally { await stream.return(); }
 } finally { ws.close(); }
 console.log("PostgreSQL inspection and negotiation, confirmed certificate, and WebSocket bidding verified.");

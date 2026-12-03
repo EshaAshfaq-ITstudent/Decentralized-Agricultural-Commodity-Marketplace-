@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Contract, id as hash, formatEther, parseEther, ZeroAddress } from "ethers";
+import { Contract, id as hash, ZeroAddress } from "ethers";
 import { deployments, readContract, rpc, signer, submitTransaction, wallet, type Deployment, type Listing, type Mode } from "./chain";
+import { deadlineFromLatest, localChainTime, parseTotalEth, showTotalEth } from "./local-auction.mjs";
 
 type Row = { id: bigint; listing: Listing; mode: Mode; deployment: Deployment };
+type Demo = { reference: string; commodity: string; quantity: string; grade: string; owner: string; participant: string };
 type Bid = { wallet: string; price: bigint; lot: string; key: string };
 const modes = ["ForwardAuction", "ReverseAuction"] as const;
 const statuses = ["Missing", "Open", "Cancelled", "Finalized"];
@@ -14,6 +16,7 @@ function status(row: Row, seconds: number) {
 
 export function Auctions() {
   const [config, setConfig] = useState<Awaited<ReturnType<typeof deployments>>>();
+  const [demo, setDemo] = useState<Record<string, Demo>>({});
   const [rows, setRows] = useState<Row[]>([]);
   const [bids, setBids] = useState<Bid[]>([]);
   const [selected, setSelected] = useState("");
@@ -30,6 +33,8 @@ export function Auctions() {
   async function refresh() {
     try {
       const contracts = await deployments();
+      const block = await rpc.getBlock("latest");
+      if (block) setSeconds((previous) => Math.max(previous, localChainTime(block.timestamp)));
       const listed = await Promise.all(modes.map(async (kind) => {
         const deployment = contracts[kind];
         const contract = readContract(deployment);
@@ -52,15 +57,26 @@ export function Auctions() {
 
   useEffect(() => {
     void refresh();
-    const clock = window.setInterval(() => setSeconds(Math.floor(Date.now() / 1000)), 1000);
-    const updates = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/member-api/bids");
-    updates.addEventListener("message", () => void refresh());
+    fetch("/agriculture-demo.json").then((response) => response.ok ? response.json() : []).then((entries: Demo[]) => setDemo(Object.fromEntries(entries.map((item) => [hash(item.reference), item])))).catch(() => {});
+    const clock = window.setInterval(() => setSeconds((previous) => Math.max(previous + 1, Math.floor(Date.now() / 1000))), 1000);
+    let updates: WebSocket;
+    let retry: number;
+    let stopped = false;
+    function connect() {
+      updates = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/member-api/bids");
+      updates.addEventListener("open", () => void refresh());
+      updates.addEventListener("message", () => void refresh());
+      updates.addEventListener("close", () => {
+        if (!stopped) retry = window.setTimeout(connect, 3000);
+      });
+    }
+    connect();
     const injected = wallet();
     const reset = () => setAccount("");
     injected?.on?.("accountsChanged", reset);
     injected?.on?.("chainChanged", reset);
     return () => {
-      window.clearInterval(clock); updates.close();
+      window.clearInterval(clock); stopped = true; window.clearTimeout(retry); updates.close();
       injected?.removeListener?.("accountsChanged", reset);
       injected?.removeListener?.("chainChanged", reset);
     };
@@ -103,7 +119,7 @@ export function Auctions() {
     void write(config[mode], async (contract) => {
       const block = await rpc.getBlock("latest");
       if (!block) throw new Error("Local chain time is unavailable.");
-      return contract.create(hash(text(form, "subject")), block.timestamp + 60 * Number(text(form, "minutes")), parseEther(text(form, "price")));
+      return contract.create(hash(text(form, "subject")), deadlineFromLatest(block.timestamp, 60 * Number(text(form, "minutes"))), parseTotalEth(text(form, "price")));
     });
   }
 
@@ -112,12 +128,12 @@ export function Auctions() {
     if (!row) return;
     const form = new FormData(event.currentTarget);
     void write(row.deployment, (contract) => row.mode === "ForwardAuction"
-      ? contract.bid(row.id, parseEther(text(form, "price")))
-      : contract.offer(row.id, parseEther(text(form, "price")), hash(text(form, "lot"))));
+      ? contract.bid(row.id, parseTotalEth(text(form, "price")))
+      : contract.offer(row.id, parseTotalEth(text(form, "price")), hash(text(form, "lot"))));
   }
 
   const visible = rows.filter((item) => (filter === "all" || filter === item.mode || filter === status(item, seconds))
-    && (key(item) + item.listing.subjectRef).toLowerCase().includes(search.trim().toLowerCase()));
+    && (key(item) + item.listing.subjectRef + (demo[item.listing.subjectRef]?.commodity ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
 
   return <div className="grid gap-5">
     <div className="flex flex-wrap items-center gap-3">
@@ -145,8 +161,8 @@ export function Auctions() {
       {loading ? <p>Loading local chain...</p> : visible.length === 0 ? <p>No matching auctions.</p> :
         <div className="overflow-x-auto"><table><thead><tr><th>Auction</th><th>Status</th><th>Leading price</th><th>Time left</th></tr></thead>
         <tbody>{visible.map((item) => <tr key={key(item)}>
-          <td><button className="table-link" onClick={() => setSelected(key(item))}>{item.mode === "ForwardAuction" ? "Forward" : "Reverse"} #{String(item.id)}</button></td>
-          <td>{status(item, seconds)}</td><td>{item.listing.leader === ZeroAddress ? "No bids" : formatEther(item.listing.leadingPrice) + " ETH"}</td>
+          <td><button className="table-link" onClick={() => setSelected(key(item))}>{item.mode === "ForwardAuction" ? "Forward" : "Reverse"} #{String(item.id)}</button>{demo[item.listing.subjectRef] && <div className="muted">{demo[item.listing.subjectRef].commodity} | {demo[item.listing.subjectRef].quantity} | {demo[item.listing.subjectRef].grade}</div>}</td>
+          <td>{status(item, seconds)}</td><td>{item.listing.leader === ZeroAddress ? "No bids" : showTotalEth(item.listing.leadingPrice)}</td>
           <td>{Math.max(0, Number(item.listing.closesAt) - seconds)}s</td>
         </tr>)}</tbody></table></div>}
       <p className="muted">Showing up to 50 recent auctions per contract.</p>
@@ -170,9 +186,9 @@ export function Auctions() {
         <button className="primary" disabled={busy}>{row.mode === "ForwardAuction" ? "Submit bid" : "Submit offer"}</button>
       </form>}
       {status(row, seconds) === "Awaiting finalization" && <button className="primary" disabled={busy} onClick={() => void write(row.deployment, (contract) => contract.finalize(row.id))}>Finalize on chain</button>}
-      <h3 className="font-bold">Confirmed bids and offers</h3>
+      {demo[row.listing.subjectRef] && <p className="muted">Demo: {demo[row.listing.subjectRef].owner} and {demo[row.listing.subjectRef].participant}</p>}<h3 className="font-bold">Confirmed bids and offers</h3>
       {bids.length ? <div className="overflow-x-auto"><table><thead><tr><th>Wallet</th><th>Total price</th><th>Lot reference</th></tr></thead><tbody>
-        {bids.map((bid) => <tr key={bid.key}><td>{bid.wallet}</td><td>{formatEther(bid.price)} ETH</td><td>{bid.lot}</td></tr>)}
+        {bids.map((bid) => <tr key={bid.key}><td>{bid.wallet}</td><td>{showTotalEth(bid.price)}</td><td>{bid.lot}</td></tr>)}
       </tbody></table></div> : <p>No confirmed bids.</p>}
     </section>}
   </div>;

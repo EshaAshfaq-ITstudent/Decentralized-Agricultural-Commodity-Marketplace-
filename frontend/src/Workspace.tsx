@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Contract, hashMessage, isHexString } from "ethers";
+import { deadlineFromLatest } from "./local-auction.mjs";
 import { deployments, signer, submitTransaction, wallet } from "./chain";
 
 type Inspection = { id: string; lotRef: string; status: string; inspector?: string; reportHash?: string; certificateId?: string };
@@ -63,7 +64,7 @@ export function Workspace() {
     const registry = new Contract(local.QualityCertificate.address, local.QualityCertificate.abi, walletSigner);
     let confirmedHash = "";
     await submitTransaction(async () => {
-      const tx = await registry.issue(item.lotRef, item.reportHash, block.timestamp + minutes * 60);
+      const tx = await registry.issue(item.lotRef, item.reportHash, deadlineFromLatest(block.timestamp, minutes * 60));
       return { hash: tx.hash, wait: async () => {
         const receipt = await tx.wait();
         confirmedHash = receipt.hash;
