@@ -19,3 +19,4 @@ input::file-selector-button { margin-right: .7rem; color: #176447; font-weight: 
 .result { font-size: 1.75rem; font-weight: 700; }
 dt { color: #465d52; }
 dd { font-weight: 650; }
+table { width: 100%; text-align: left; } th, td { padding: .65rem; border-bottom: 1px solid #d5e2da; } .table-link { color: #176447; text-decoration: underline; } .secondary { padding: .6rem .9rem; border: 1px solid #8ba69b; border-radius: .5rem; } label { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
