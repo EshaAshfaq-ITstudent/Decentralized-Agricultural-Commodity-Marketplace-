@@ -1,4 +1,5 @@
 import { Contract, JsonRpcProvider, ZeroAddress } from "ethers";
+import { createBidPoll } from "./bid-poll.mjs";
 
 export async function connectChain(config) {
   const rpc = new JsonRpcProvider("http://127.0.0.1:8545");
@@ -30,14 +31,29 @@ export async function connectChain(config) {
         });
       return issued.length === 1 ? certificate(issued[0].args.id) : null;
     },
-    watchBids(notify) {
-      for (const kind of ["ForwardAuction", "ReverseAuction"]) {
-        const auction = config.contracts[kind];
-        const source = new Contract(auction.address, auction.abi, rpc);
-        void source.on("BidAccepted", (id, bidder, lot, price, event) => {
-          notify({ kind, id: String(id), bidder, lot, price: String(price), transactionHash: event.log.transactionHash });
-        }).catch((error) => console.error("Bid subscription failed", error.message));
-      }
+    async watchBids(notify) {
+      const auctions = new Map(["ForwardAuction", "ReverseAuction"].map((kind) => {
+        const { address, abi } = config.contracts[kind];
+        return [address.toLowerCase(), { kind, contract: new Contract(address, abi, rpc) }];
+      }));
+      const first = auctions.values().next().value.contract;
+      const bidTopic = first.interface.getEvent("BidAccepted").topicHash;
+      const poll = createBidPoll({
+        lastBlock: await rpc.getBlockNumber(),
+        getHead: () => rpc.getBlockNumber(),
+        getEvents: async (fromBlock, toBlock) => {
+          const logs = await rpc.getLogs({ address: [...auctions.keys()], topics: [bidTopic], fromBlock, toBlock });
+          return logs.sort((left, right) => left.blockNumber - right.blockNumber || left.index - right.index).map((log) => {
+            const source = auctions.get(log.address.toLowerCase());
+            const { id, bidder, lotRef, price } = source.contract.interface.parseLog(log).args;
+            return { kind: source.kind, id: String(id), bidder, lot: lotRef, price: String(price), transactionHash: log.transactionHash };
+          });
+        },
+        publish: notify,
+      });
+      const timer = setInterval(() => void poll().catch((error) => console.error("Bid poll failed:", error.message)), 1000);
+      timer.unref();
+      return () => clearInterval(timer);
     },
   };
 }

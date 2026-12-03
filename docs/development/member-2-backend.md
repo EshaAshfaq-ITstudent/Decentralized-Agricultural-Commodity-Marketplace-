@@ -38,3 +38,7 @@ For inspection approval, authorize a wallet with `node frontend/scripts/authoriz
 - `npm test --prefix backend` tests wallet challenge replay, authentication, validation, unauthorized approval, and missing certificate behavior.
 - `node backend/smoke.mjs <wheat-jpeg-path>` requires local services. It verifies signed requests, PostgreSQL approval and negotiation, a confirmed on-chain certificate, a real wheat prediction, and a live bid notification. Run it against an isolated test database and chain because it creates fixtures.
 - The original 11 Solidity tests and 3 FastAPI tests passed locally. The React production build, Prisma migration and live backend smoke run also passed. The browser was opened locally. Interactive MetaMask signing still needs a manual check.
+
+## Functional review
+
+See [the integration review and startup guide](member-2-local-review.md) for issues #16 through #19.
