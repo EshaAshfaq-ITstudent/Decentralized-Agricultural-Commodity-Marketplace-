@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InspectionStatus {
+  REQUESTED
+  APPROVED
+  CERTIFIED
+}
+
+model Inspection {
+  id              String           @id @default(uuid())
+  requester       String
+  lotRef          String
+  status          InspectionStatus @default(REQUESTED)
+  inspector       String?
+  reportHash      String?
+  certificateId   String?
+  transactionHash String?          @unique
+  createdAt       DateTime         @default(now())
+
+  @@index([requester, createdAt])
+}
+
+model Negotiation {
+  id        String    @id @default(uuid())
+  opener    String
+  counterparty String
+  auctionRef String
+  messages  Message[]
+  createdAt DateTime  @default(now())
+
+  @@index([opener, createdAt])
+  @@index([counterparty, createdAt])
+}
+
+model Message {
+  id            String      @id @default(uuid())
+  negotiationId String
+  negotiation   Negotiation @relation(fields: [negotiationId], references: [id], onDelete: Cascade)
+  author        String
+  text          String
+  createdAt     DateTime    @default(now())
+
+  @@index([negotiationId, createdAt])
+}

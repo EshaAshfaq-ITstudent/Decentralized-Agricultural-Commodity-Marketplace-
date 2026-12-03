@@ -53,12 +53,14 @@ export function Auctions() {
   useEffect(() => {
     void refresh();
     const clock = window.setInterval(() => setSeconds(Math.floor(Date.now() / 1000)), 1000);
+    const updates = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/member-api/bids");
+    updates.addEventListener("message", () => void refresh());
     const injected = wallet();
     const reset = () => setAccount("");
     injected?.on?.("accountsChanged", reset);
     injected?.on?.("chainChanged", reset);
     return () => {
-      window.clearInterval(clock);
+      window.clearInterval(clock); updates.close();
       injected?.removeListener?.("accountsChanged", reset);
       injected?.removeListener?.("chainChanged", reset);
     };
