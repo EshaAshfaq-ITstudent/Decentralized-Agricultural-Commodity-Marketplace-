@@ -1,6 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { ConfirmAction } from "./ConfirmAction";
+import { countdown } from "./countdown.mjs";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Contract, id as hash, ZeroAddress } from "ethers";
-import { deployments, readContract, rpc, signer, submitTransaction, wallet, type Deployment, type Listing, type Mode } from "./chain";
+import { deployments, readContract, rpc, signer, submitTransaction, type Deployment, type Listing, type Mode } from "./chain";
 import { deadlineFromLatest, localChainTime, parseTotalEth, showTotalEth } from "./local-auction.mjs";
 
 type Row = { id: bigint; listing: Listing; mode: Mode; deployment: Deployment };
@@ -14,16 +17,23 @@ function status(row: Row, seconds: number) {
     ? "Awaiting finalization" : statuses[Number(row.listing.status)];
 }
 
-export function Auctions() {
+function url(row: Row) { return (row.mode === "ForwardAuction" ? "/auctions/" : "/reverse/") + row.id; }
+
+type View = "overview" | "market" | "detail" | "activity";
+
+export function Auctions({ view, direction, auctionId, account }: { view: View; direction?: Mode; auctionId?: string; account?: string }) {
+  const inflight = useRef(false);
+  const [online, setOnline] = useState(false);
+  const [activity, setActivity] = useState<(Bid & { auction: string; direction: Mode })[]>([]);
+  const [activityError, setActivityError] = useState("");
+  const [pendingAction, setPendingAction] = useState<{ label: string; run: () => void }>();
   const [config, setConfig] = useState<Awaited<ReturnType<typeof deployments>>>();
   const [demo, setDemo] = useState<Record<string, Demo>>({});
   const [rows, setRows] = useState<Row[]>([]);
   const [bids, setBids] = useState<Bid[]>([]);
-  const [selected, setSelected] = useState("");
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [account, setAccount] = useState("");
-  const [mode, setMode] = useState<Mode>("ForwardAuction");
+  const [mode, setMode] = useState<Mode>(direction ?? "ForwardAuction");
   const [tx, setTx] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +41,8 @@ export function Auctions() {
   const [seconds, setSeconds] = useState(Math.floor(Date.now() / 1000));
 
   async function refresh() {
+    if (inflight.current) return;
+    inflight.current = true;
     try {
       const contracts = await deployments();
       const block = await rpc.getBlock("latest");
@@ -38,6 +50,13 @@ export function Auctions() {
       const listed = await Promise.all(modes.map(async (kind) => {
         const deployment = contracts[kind];
         const contract = readContract(deployment);
+        if (view === "detail") {
+          if (kind !== direction || !auctionId || !/^[1-9][0-9]{0,76}$/.test(auctionId)) return [];
+          const cursor = BigInt(auctionId);
+          if (cursor >= 2n ** 256n) return [];
+          const listing: Listing = await contract.getAuction(cursor);
+          return listing.status === 0n ? [] : [{ id: cursor, listing, mode: kind, deployment }];
+        }
         const count: bigint = await contract.auctionCount();
         const result: Row[] = [];
         for (let cursor = count; cursor > 0n && count - cursor < 50n; cursor--) {
@@ -51,6 +70,7 @@ export function Auctions() {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
+      inflight.current = false;
       setLoading(false);
     }
   }
@@ -64,25 +84,21 @@ export function Auctions() {
     let stopped = false;
     function connect() {
       updates = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/member-api/bids");
-      updates.addEventListener("open", () => void refresh());
+      updates.addEventListener("open", () => { setOnline(true); void refresh(); });
       updates.addEventListener("message", () => void refresh());
       updates.addEventListener("close", () => {
-        if (!stopped) retry = window.setTimeout(connect, 3000);
+        if (!stopped) { setOnline(false); retry = window.setTimeout(connect, 3000); }
       });
     }
     connect();
-    const injected = wallet();
-    const reset = () => setAccount("");
-    injected?.on?.("accountsChanged", reset);
-    injected?.on?.("chainChanged", reset);
+    const fallback = window.setInterval(() => void refresh(), 12000);
     return () => {
       window.clearInterval(clock); stopped = true; window.clearTimeout(retry); updates.close();
-      injected?.removeListener?.("accountsChanged", reset);
-      injected?.removeListener?.("chainChanged", reset);
+      window.clearInterval(fallback);
     };
-  }, []);
+  }, [view, direction, auctionId]);
 
-  const row = rows.find((item) => key(item) === selected);
+  const row = view === "detail" ? rows.find((item) => item.mode === direction && String(item.id) === auctionId) : undefined;
   useEffect(() => {
     let active = true;
     setBids([]);
@@ -105,87 +121,117 @@ export function Auctions() {
     try {
       await submitTransaction(async () => {
         const connected = await signer();
-        setAccount(await connected.getAddress());
         return action(new Contract(deployment.address, deployment.abi, connected));
       }, setTx);
       await refresh();
     } finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    let active = true;
+    setActivity([]);
+    setActivityError("");
+    if (view !== "activity" || !account || !config) return;
+    void Promise.all(modes.map(async (kind) => {
+      const deployment = config[kind];
+      const contract = readContract(deployment);
+      const logs = await contract.queryFilter(contract.filters.BidAccepted(null, account), deployment.block);
+      return logs.flatMap((log) => "args" in log ? [{ wallet: log.args.bidder, price: log.args.price, lot: log.args.lotRef,
+        key: log.transactionHash + ":" + log.index, auction: String(log.args.id), direction: kind, block: log.blockNumber, index: log.index }] : []);
+    })).then((groups) => { if (active) setActivity(groups.flat().sort((a, b) => b.block - a.block || b.index - a.index)); })
+      .catch(() => { if (active) setActivityError("Bid history is temporarily unavailable."); });
+    return () => { active = false; };
+  }, [view, account, config]);
+
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!config) return;
     const form = new FormData(event.currentTarget);
-    void write(config[mode], async (contract) => {
+    setPendingAction({ label: "Create this auction on the local test chain?", run: () => void write(config[mode], async (contract) => {
       const block = await rpc.getBlock("latest");
       if (!block) throw new Error("Local chain time is unavailable.");
       return contract.create(hash(text(form, "subject")), deadlineFromLatest(block.timestamp, 60 * Number(text(form, "minutes"))), parseTotalEth(text(form, "price")));
-    });
+    }) });
   }
 
   function participate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!row) return;
     const form = new FormData(event.currentTarget);
-    void write(row.deployment, (contract) => row.mode === "ForwardAuction"
+    setPendingAction({ label: "Submit " + text(form, "price") + " test ETH as the total offer price?", run: () => void write(row.deployment, (contract) => row.mode === "ForwardAuction"
       ? contract.bid(row.id, parseTotalEth(text(form, "price")))
-      : contract.offer(row.id, parseTotalEth(text(form, "price")), hash(text(form, "lot"))));
+      : contract.offer(row.id, parseTotalEth(text(form, "price")), hash(text(form, "lot")))) });
   }
 
-  const visible = rows.filter((item) => (filter === "all" || filter === item.mode || filter === status(item, seconds))
+  const visible = rows.filter((item) => (!direction || item.mode === direction) && (filter === "all" || filter === item.mode || filter === status(item, seconds))
     && (key(item) + item.listing.subjectRef + (demo[item.listing.subjectRef]?.commodity ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
 
   return <div className="grid gap-5">
-    <div className="flex flex-wrap items-center gap-3">
-      <button className="primary" disabled={busy} onClick={() => {
-        signer().then((connected) => connected.getAddress()).then(setAccount).catch((failure) => setError(failure.message));
-      }}>{account ? "Wallet " + account.slice(0, 8) : "Connect MetaMask"}</button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="status-pill">{online ? "Live bid updates" : "Polling chain while reconnecting"}</span>
       <button className="secondary" onClick={() => void refresh()}>Refresh chain data</button>
-      <span className="muted">Hardhat test network, chain 31337</span>
     </div>
     {error && <p role="alert" className="notice">{error}</p>}
-    {tx && <p className="notice break-all" role="status">{tx}</p>}
-    <div className="grid gap-4 sm:grid-cols-3">
+    {tx && <p className="toast" role="status"><span>{tx}</span><button aria-label="Dismiss transaction message" onClick={() => setTx("")}>?</button></p>}
+    {pendingAction && <ConfirmAction cancel={() => setPendingAction(undefined)} confirm={() => {
+      setPendingAction(undefined);
+      pendingAction.run();
+    }}>{pendingAction.label}</ConfirmAction>}
+    {view === "activity" && <section className="panel grid gap-3"><h2>Confirmed bid history</h2>
+      {activityError && <p role="alert">{activityError}</p>}
+      {!account ? <p className="muted">Connect a wallet to see its confirmed bids and offers.</p> : loading ? <p role="status">Loading local chain...</p> : !activity.length ? <p className="muted">This wallet has no confirmed bids or offers.</p> :
+        <div className="overflow-x-auto"><table><thead><tr><th>Auction</th><th>Total (test ETH)</th><th>Lot reference</th></tr></thead><tbody>
+          {activity.map((bid) => <tr key={bid.key}><td><Link className="table-link" to={(bid.direction === "ForwardAuction" ? "/auctions/" : "/reverse/") + bid.auction}>#{bid.auction}</Link></td><td>{showTotalEth(bid.price)}</td><td>{bid.lot}</td></tr>)}
+        </tbody></table></div>}
+    </section>}
+    {view === "overview" &&     <div className="grid gap-4 sm:grid-cols-3">
       {["Open", "Awaiting finalization", "Finalized"].map((state) => <div className="panel" key={state}>
-        <p className="muted">{state}</p><strong className="result">{rows.filter((item) => status(item, seconds) === state).length}</strong>
+        <p className="muted">{state}</p><strong className="result">{loading || error ? "?" : rows.filter((item) => status(item, seconds) === state).length}</strong>
       </div>)}
-    </div>
-    <section className="panel grid gap-4">
-      <h2>Auction catalogue</h2>
+    </div>}
+    {(view === "overview" || view === "market") && <section className="panel grid gap-4">
+      <h2>{view === "overview" ? "Recent on-chain auctions" : "Auction catalogue"}</h2>
       <div className="flex flex-wrap gap-3">
-        <input aria-label="Search auctions" placeholder="Search by ID or reference" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input aria-label="Search auctions" placeholder="Commodity, ID, or lot reference" value={search} onChange={(event) => setSearch(event.target.value)} />
         <select aria-label="Filter auctions" value={filter} onChange={(event) => setFilter(event.target.value)}>
-          <option value="all">All auctions</option><option value="ForwardAuction">Forward</option><option value="ReverseAuction">Reverse</option><option>Open</option><option>Finalized</option>
+          <option value="all">All auctions</option><option value="ForwardAuction">Forward</option><option value="ReverseAuction">Reverse</option><option>Open</option><option>Awaiting finalization</option><option>Finalized</option><option>Cancelled</option>
         </select>
       </div>
-      {loading ? <p>Loading local chain...</p> : visible.length === 0 ? <p>No matching auctions.</p> :
-        <div className="overflow-x-auto"><table><thead><tr><th>Auction</th><th>Status</th><th>Leading price</th><th>Time left</th></tr></thead>
-        <tbody>{visible.map((item) => <tr key={key(item)}>
-          <td><button className="table-link" onClick={() => setSelected(key(item))}>{item.mode === "ForwardAuction" ? "Forward" : "Reverse"} #{String(item.id)}</button>{demo[item.listing.subjectRef] && <div className="muted">{demo[item.listing.subjectRef].commodity} | {demo[item.listing.subjectRef].quantity} | {demo[item.listing.subjectRef].grade}</div>}</td>
-          <td>{status(item, seconds)}</td><td>{item.listing.leader === ZeroAddress ? "No bids" : showTotalEth(item.listing.leadingPrice)}</td>
-          <td>{Math.max(0, Number(item.listing.closesAt) - seconds)}s</td>
+      {loading ? <div role="status" aria-label="Loading local chain" className="grid gap-2"><div className="skeleton"/><div className="skeleton"/></div> : visible.length === 0 ? <p>No matching auctions.</p> :
+        <div className="overflow-x-auto"><table className="catalogue-table"><thead><tr><th>Auction</th><th>Status</th><th>Leading price (test ETH)</th><th>Time left</th></tr></thead>
+        <tbody>{(view === "overview" ? visible.slice(0, 5) : visible).map((item) => <tr key={key(item)}>
+          <td className="catalogue-title"><Link className="table-link" to={url(item)}>{item.mode === "ForwardAuction" ? "Forward" : "Reverse"} #{String(item.id)}</Link>{demo[item.listing.subjectRef] && <div className="muted">{demo[item.listing.subjectRef].commodity} | {demo[item.listing.subjectRef].quantity} | {demo[item.listing.subjectRef].grade}</div>}</td>
+          <td data-label="Status"><span className="status-pill">{status(item, seconds)}</span></td><td data-label="Leading price">{item.listing.leader === ZeroAddress ? "No bids" : showTotalEth(item.listing.leadingPrice)}</td>
+          <td data-label="Time left">{countdown(Number(item.listing.closesAt) - seconds)}</td>
         </tr>)}</tbody></table></div>}
       <p className="muted">Showing up to 50 recent auctions per contract.</p>
-    </section>
-    <form className="panel grid gap-3" onSubmit={create}>
+    </section>}
+    {view === "market" && <form className="panel grid gap-3" onSubmit={create}>
       <h2>Create auction or purchase request</h2>
-      <label>Type <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+      {!direction && <label>Type <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
         <option value="ForwardAuction">Forward sale</option><option value="ReverseAuction">Reverse purchase request</option>
-      </select></label>
+      </select></label>}
       <label>{mode === "ForwardAuction" ? "Lot reference" : "Purchase request reference"} <input required name="subject" maxLength={150} /></label>
       <label>{mode === "ForwardAuction" ? "Minimum" : "Maximum"} total price (ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
       <label>Duration (minutes) <input required type="number" name="minutes" min="1" max="10080" defaultValue="30" /></label>
       <button className="primary" disabled={!config || busy}>Create on chain</button>
-    </form>
+    </form>}
+    {view === "detail" && !row && <section className="panel">{loading ? <div className="skeleton" role="status" aria-label="Loading auction"/> : <p>No auction found for this ID.</p>}</section>}
     {row && <section className="panel grid gap-4">
-      <h2>{row.mode === "ForwardAuction" ? "Forward" : "Reverse"} auction #{String(row.id)}</h2>
+      <h2>{demo[row.listing.subjectRef]?.commodity ?? "Auction #" + row.id}</h2>
+      <div className="grid sm:grid-cols-3 gap-3">
+        <div><dt>Time left</dt><dd>{countdown(Number(row.listing.closesAt) - seconds)}</dd></div>
+        <div><dt>Leading total ? test ETH</dt><dd>{row.listing.leader === ZeroAddress ? "No bids" : showTotalEth(row.listing.leadingPrice)}</dd></div>
+        <div><dt>{row.mode === "ForwardAuction" ? "Seller" : "Buyer"}</dt><dd className="break-all">{demo[row.listing.subjectRef]?.owner ?? row.listing.creator}</dd></div>
+      </div>
+      {demo[row.listing.subjectRef] && <p className="muted">{demo[row.listing.subjectRef].quantity} ? {demo[row.listing.subjectRef].grade} ? Demo metadata</p>}
       <p className="break-all">{status(row, seconds)}. Reference {row.listing.subjectRef}</p>
       {status(row, seconds) === "Open" && <form className="grid gap-3" onSubmit={participate}>
         <label>Total price (ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
         {row.mode === "ReverseAuction" && <label>Supplier lot reference <input required name="lot" maxLength={150} /></label>}
         <button className="primary" disabled={busy}>{row.mode === "ForwardAuction" ? "Submit bid" : "Submit offer"}</button>
       </form>}
-      {status(row, seconds) === "Awaiting finalization" && <button className="primary" disabled={busy} onClick={() => void write(row.deployment, (contract) => contract.finalize(row.id))}>Finalize on chain</button>}
+      {status(row, seconds) === "Awaiting finalization" && <button className="primary" disabled={busy} onClick={() => setPendingAction({label: "Finalize this auction and record the winning offer?", run: () => void write(row.deployment, (contract) => contract.finalize(row.id))})}>Finalize on chain</button>}
       {demo[row.listing.subjectRef] && <p className="muted">Demo: {demo[row.listing.subjectRef].owner} and {demo[row.listing.subjectRef].participant}</p>}<h3 className="font-bold">Confirmed bids and offers</h3>
       {bids.length ? <div className="overflow-x-auto"><table><thead><tr><th>Wallet</th><th>Total price</th><th>Lot reference</th></tr></thead><tbody>
         {bids.map((bid) => <tr key={bid.key}><td>{bid.wallet}</td><td>{showTotalEth(bid.price)}</td><td>{bid.lot}</td></tr>)}

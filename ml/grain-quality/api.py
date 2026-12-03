@@ -11,6 +11,8 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 from scipy.special import expit
 
+from review_policy import needs_manual_review
+from upload_limit import PredictionUploadLimit
 from image_features import rgb_image, thumbnail_features
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -24,6 +26,7 @@ class Prediction(BaseModel):
     damage_score: float
     model_version: str
     advisory: bool = True
+    review_required: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,7 +63,7 @@ def predict(model, payload):
     damage = float(expit(features @ model.weights + model.bias))
     return Prediction(label="damage" if damage > 0.5 else "healthy",
                       confidence=max(damage, 1 - damage), damage_score=damage,
-                      model_version=model.version)
+                      model_version=model.version, review_required=needs_manual_review(model.version, damage))
 
 
 def create_app(model_path):
@@ -72,7 +75,8 @@ def create_app(model_path):
             app.state.model = None
         yield
 
-    app = FastAPI(title="AgroTrust Grain Quality", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="AgroTrust Grain Quality", version="1.1.0", lifespan=lifespan)
+    app.add_middleware(PredictionUploadLimit, max_bytes=MAX_BYTES + 64 * 1024)
 
     @app.get("/health")
     def health():

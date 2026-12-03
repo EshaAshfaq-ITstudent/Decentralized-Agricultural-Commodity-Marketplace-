@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-type Prediction = { label: "healthy" | "damage"; confidence: number; damage_score: number; model_version: string };
+type Prediction = { label: "healthy" | "damage"; confidence: number; damage_score: number; model_version: string; review_required?: boolean };
+const recentPredictions: { timestamp: string; prediction: Prediction }[] = [];
 
 export function QualityUpload() {
   const [image, setImage] = useState<File>();
@@ -8,6 +9,7 @@ export function QualityUpload() {
   const [prediction, setPrediction] = useState<Prediction>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [history, setHistory] = useState(() => [...recentPredictions]);
 
   useEffect(() => {
     if (!image) { setPreview(""); return; }
@@ -30,7 +32,11 @@ export function QualityUpload() {
         const result = await response.json().catch(() => null);
         throw new Error(typeof result?.detail === "string" ? result.detail : "Prediction service is unavailable.");
       }
-      setPrediction(await response.json());
+      const result = await response.json() as Prediction;
+      setPrediction(result);
+      recentPredictions.unshift({ timestamp: new Date().toISOString(), prediction: result });
+      recentPredictions.splice(5);
+      setHistory([...recentPredictions]);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Prediction failed.");
     } finally {
@@ -57,14 +63,23 @@ export function QualityUpload() {
     <section className="panel" aria-live="polite" aria-busy={pending}>
       <h2 className="mb-4">Prediction</h2>
       {prediction ? <>
-        <p className="result mb-4">{prediction.label === "damage" ? "Damage detected" : "Looks healthy"}</p>
+        <p className="result mb-4">{prediction.review_required ? "Manual review recommended" : prediction.label === "damage" ? "Damage detected" : "Looks healthy"}</p>
+        {prediction.review_required && <p className="muted mb-3">Model leans {prediction.label === "damage" ? "damaged" : "healthy"}. This score falls in the validation-selected review range.</p>}
         <dl className="grid gap-3">
           <div><dt>Model confidence</dt><dd>{(prediction.confidence * 100).toFixed(1)}%</dd></div>
           <div><dt>Damage score</dt><dd>{(prediction.damage_score * 100).toFixed(1)}%</dd></div>
           <div><dt>Model</dt><dd>{prediction.model_version}</dd></div>
         </dl>
       </> : <p className="muted">{pending ? "The model is checking the image." : "Your prediction will appear here after analysis."}</p>}
+      <p className="muted mt-4">Evaluated on controlled single-kernel photos. Independent lots and phone conditions remain unverified.</p>
       <p className="notice mt-6">Advisory only. An authorized inspector must approve the quality assessment before a certificate can be issued.</p>
+    </section>
+    <section className="panel lg:col-span-2">
+      <h2 className="mb-3">Recent predictions</h2>
+      <p className="muted">Results from this page session. Photos are excluded from history.</p>
+      {history.length ? <ul className="grid gap-2 mt-3">{history.map(({ timestamp, prediction: item }) =>
+        <li key={timestamp} className="notice">{new Date(timestamp).toLocaleTimeString()} ? {item.review_required ? "Manual review" : item.label} ? {(item.damage_score * 100).toFixed(1)}% damage score ? {item.model_version}</li>)}</ul>
+        : <p className="muted mt-3">No predictions yet.</p>}
     </section>
   </div>;
 }

@@ -9,6 +9,7 @@ datasource db {
 
 enum InspectionStatus {
   REQUESTED
+  REJECTED
   APPROVED
   CERTIFIED
 }
@@ -20,6 +21,10 @@ model Inspection {
   status          InspectionStatus @default(REQUESTED)
   inspector       String?
   reportHash      String?
+  remarks         String?
+  evidence        Bytes?
+  evidenceMime    String?
+  prediction      Json?
   certificateId   String?
   transactionHash String?          @unique
   createdAt       DateTime         @default(now())
