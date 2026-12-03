@@ -1,0 +1,70 @@
+import { useEffect, useState, type FormEvent } from "react";
+
+type Prediction = { label: "healthy" | "damage"; confidence: number; damage_score: number; model_version: string };
+
+export function QualityUpload() {
+  const [image, setImage] = useState<File>();
+  const [preview, setPreview] = useState("");
+  const [prediction, setPrediction] = useState<Prediction>();
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!image) { setPreview(""); return; }
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!image) return;
+    setPending(true);
+    setError("");
+    setPrediction(undefined);
+    try {
+      const form = new FormData();
+      form.set("image", image);
+      const response = await fetch("/quality-api/predict", { method: "POST", body: form });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(typeof result?.detail === "string" ? result.detail : "Prediction service is unavailable.");
+      }
+      setPrediction(await response.json());
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Prediction failed.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <div className="grid gap-5 lg:grid-cols-2">
+    <form className="panel grid content-start gap-4" onSubmit={submit}>
+      <h2>Image upload</h2>
+      <label htmlFor="wheat-image">Wheat kernel photo</label>
+      <input id="wheat-image" type="file" accept="image/jpeg,image/png,image/webp" disabled={pending}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          setPrediction(undefined);
+          setError(file && file.size > 5 * 1024 * 1024 ? "Choose an image smaller than 5 MiB." : "");
+          setImage(file && file.size <= 5 * 1024 * 1024 ? file : undefined);
+        }} />
+      <p className="muted">JPEG, PNG, or WebP. Up to 5 MiB.</p>
+      {preview && <img className="max-h-56 rounded-lg bg-slate-50 object-contain" src={preview} alt="Selected wheat kernel" />}
+      <button className="primary" disabled={!image || pending}>{pending ? "Analyzing..." : "Analyze image"}</button>
+      {error && <p role="alert" className="text-red-800">{error}</p>}
+    </form>
+    <section className="panel" aria-live="polite" aria-busy={pending}>
+      <h2 className="mb-4">Prediction</h2>
+      {prediction ? <>
+        <p className="result mb-4">{prediction.label === "damage" ? "Damage detected" : "Looks healthy"}</p>
+        <dl className="grid gap-3">
+          <div><dt>Model confidence</dt><dd>{(prediction.confidence * 100).toFixed(1)}%</dd></div>
+          <div><dt>Damage score</dt><dd>{(prediction.damage_score * 100).toFixed(1)}%</dd></div>
+          <div><dt>Model</dt><dd>{prediction.model_version}</dd></div>
+        </dl>
+      </> : <p className="muted">{pending ? "The model is checking the image." : "Your prediction will appear here after analysis."}</p>}
+      <p className="notice mt-6">Advisory only. An authorized inspector must approve the quality assessment before a certificate can be issued.</p>
+    </section>
+  </div>;
+}
