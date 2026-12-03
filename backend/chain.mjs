@@ -10,10 +10,14 @@ export async function connectChain(config) {
   if (await rpc.getCode(registry.address) === "0x") throw new Error("Deploy local contracts first");
   const contract = new Contract(registry.address, registry.abi, rpc);
 
-  async function certificate(id) {
+  async function certificate(id, receiptHash) {
     const record = await contract.certificates(id);
     if (record.issuer === ZeroAddress) return null;
-    return { id: String(id), lotRef: record.lotRef, reportHash: record.reportHash,
+    const transactionHash = receiptHash ?? (await contract.queryFilter(
+      contract.filters.CertificateIssued(id), registry.block
+    ))[0]?.transactionHash ?? null;
+    return { transactionHash, revoked: record.revoked, registry: registry.address, chainId: config.chainId,
+      id: String(id), lotRef: record.lotRef, reportHash: record.reportHash,
       issuer: record.issuer.toLowerCase(), issuedAt: Number(record.issuedAt),
       expiresAt: Number(record.expiresAt), valid: await contract.isValid(id) };
   }
@@ -29,7 +33,7 @@ export async function connectChain(config) {
           const event = contract.interface.parseLog(log);
           return event?.name === "CertificateIssued" ? [event] : [];
         });
-      return issued.length === 1 ? certificate(issued[0].args.id) : null;
+      return issued.length === 1 ? certificate(issued[0].args.id, receipt.hash) : null;
     },
     async watchBids(notify) {
       const auctions = new Map(["ForwardAuction", "ReverseAuction"].map((kind) => {

@@ -103,10 +103,12 @@ Ensure-Service 'FastAPI' 8000 { Http-Ready "$mlUrl/health" '"status":"ready"' } 
     Require-File (Join-Path $quality '.artifacts/quality-model.npz')
     if (!(Test-Path -LiteralPath (Join-Path $pythonPackages 'fastapi'))) { throw 'Local FastAPI libraries missing. Install the documented requirements first.' }
     $previous = $env:PYTHONPATH
+    $previousModel = $env:AGROTRUST_MODEL
     try {
         $env:PYTHONPATH = $pythonPackages
-        Start-Process -FilePath (Get-Command python.exe).Source -WorkingDirectory $quality -ArgumentList '-m uvicorn api:app --app-dir ml/grain-quality --host 127.0.0.1 --port 8000' -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'review-fastapi.log') -RedirectStandardError (Join-Path $runtime 'review-fastapi-error.log')
-    } finally { $env:PYTHONPATH = $previous }
+        $env:AGROTRUST_MODEL = Join-Path $quality ".artifacts/quality-model.npz"
+        Start-Process -FilePath (Get-Command python.exe).Source -WorkingDirectory $app -ArgumentList '-m uvicorn api:app --app-dir ml/grain-quality --host 127.0.0.1 --port 8000' -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'review-fastapi.log') -RedirectStandardError (Join-Path $runtime 'review-fastapi-error.log')
+    } finally { $env:PYTHONPATH = $previous; $env:AGROTRUST_MODEL = $previousModel }
 }
 
 Ensure-Service 'Backend' 3001 { Http-Ready "$apiUrl/health" '"status":"online"' } {
@@ -128,9 +130,9 @@ Ensure-Service 'Frontend' 5174 { Http-Ready "$uiUrl/" 'AgroTrust' } {
 if (!(Http-Ready "$uiUrl/quality-api/health" '"status":"ready"') -or !(Http-Ready "$uiUrl/member-api/health" '"status":"online"')) {
     throw 'The frontend is responding, but at least one API proxy is unhealthy.'
 }
-Write-Host "Trading: $uiUrl/#auctions"
-Write-Host "Wheat quality: $uiUrl/#quality"
-Write-Host "Inspections: $uiUrl/#inspections"
+Write-Host "Trading: $uiUrl/auctions"
+Write-Host "Wheat quality: $uiUrl/quality"
+Write-Host "Inspections: $uiUrl/inspections"
 Write-Host "Prediction Swagger: $mlUrl/docs"
 Write-Host "Backend: $apiUrl/health | Hardhat: $rpcUrl (31337) | PostgreSQL: 127.0.0.1:55433"
-if ($OpenBrowser) { Start-Process "$uiUrl/#auctions" }
+if ($OpenBrowser) { Start-Process "$uiUrl/auctions" }
