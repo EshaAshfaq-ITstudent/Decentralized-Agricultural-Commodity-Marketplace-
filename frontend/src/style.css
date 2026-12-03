@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+:root { font-family: "Segoe UI", system-ui, sans-serif; color: #182d24; background: #f0f5f1; }
+.shell { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+.masthead { background: #153e32; color: #fff; }
+.brand { font-size: 1.45rem; }
+nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+nav a:hover { text-decoration: underline; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 720; line-height: 1.1; }
+h2 { font-size: 1.35rem; font-weight: 720; }
+.intro, .muted { color: #465d52; }
+.panel { min-width: 0; padding: 1.45rem; border-radius: 1rem; background: #fff; border: 1px solid #d5e2da; }
+.primary { background: #176447; color: white; padding: .65rem 1rem; border-radius: .5rem; font-weight: 650; }
+.primary:hover:not(:disabled) { background: #0e4c34; }
+.primary:disabled { opacity: .55; }
+input, select { min-width: 0; padding: .55rem .75rem; background: white; border: 1px solid #8ba69b; border-radius: .45rem; }
+input::file-selector-button { margin-right: .7rem; color: #176447; font-weight: 650; }
+.notice { padding: .85rem; border-radius: .5rem; background: #e9f3ed; }
+.result { font-size: 1.75rem; font-weight: 700; }
+dt { color: #465d52; }
+dd { font-weight: 650; }
