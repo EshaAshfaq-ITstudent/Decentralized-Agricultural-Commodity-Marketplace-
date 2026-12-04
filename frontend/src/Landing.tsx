@@ -30,12 +30,11 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 function useRotation(advance: () => void, delay: number) {
   const region = useRef<HTMLElement>(null);
-  const [paused, setPaused] = useState(false);
   const advanceRef = useRef(advance);
   useEffect(() => { advanceRef.current = advance; }, [advance]);
   useEffect(() => {
     const section = region.current;
-    if (!section || paused) return;
+    if (!section) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let timer = 0;
     const observer = new IntersectionObserver(([entry]) => {
@@ -50,8 +49,8 @@ function useRotation(advance: () => void, delay: number) {
       observer.disconnect();
       window.clearInterval(timer);
     };
-  }, [delay, paused]);
-  return { region, paused, setPaused };
+  }, [delay]);
+  return region;
 }
 
 function Journey() {
@@ -69,7 +68,7 @@ function Journey() {
     rail.scrollTo({ left: card.offsetLeft - (rail.children[0] as HTMLElement).offsetLeft,
       behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(next - active) > 1 ? "instant" : "smooth" });
   };
-  const { region, paused, setPaused } = useRotation(() => go(active + 1), 5200);
+  const region = useRotation(() => go(active + 1), 2800);
   return <section className="field-journey" id="how-it-works" ref={region} aria-label="Four scenes from harvest to settlement" onKeyDown={(event) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
@@ -79,7 +78,7 @@ function Journey() {
       <div className="reel-header"><div><p className="field-kicker">The journey</p><h2>Follow the lot.</h2></div>
         <div className="reel-controls"><button type="button" aria-label="Previous scene" onClick={() => go(active - 1)}><ArrowLeft size={20} /></button>
           <span>0{active + 1} / 0{count}</span><button type="button" aria-label="Next scene" onClick={() => go(active + 1)}><ArrowRight size={20} /></button>
-          <button className="rotation-toggle" type="button" onClick={() => setPaused(!paused)}>{paused ? "Play" : "Pause"}</button></div>
+          </div>
       </div>
       <div className="reel-track" ref={track} onScroll={(event) => {
         if (!matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches) return;
@@ -101,7 +100,7 @@ function Journey() {
 export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: string) => void }) {
   const hero = useRef<HTMLElement>(null);
   const [demo, setDemo] = useState(0);
-  const technology = useRotation(() => setDemo((current) => (current + 1) % demos.length), 6500);
+  const technology = useRotation(() => setDemo((current) => (current + 1) % demos.length), 3800);
   const [localChain, setLocalChain] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -178,10 +177,10 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
         </Link>)}</div>
       </section>
       <Journey />
-      <section className="field-tech" id="technology" ref={technology.region}>
+      <section className="field-tech" id="technology" ref={technology}>
         <div className="field-section">
           <div className="field-heading"><p className="field-kicker">The technology</p><h2>See the evidence.</h2></div>
-          <div className="field-demo-controls" aria-label="Technology demonstrations">{demos.map((item, index) => <button type="button" aria-pressed={index === demo} onClick={() => setDemo(index)} key={item.title}>{item.title}</button>)}<button className="rotation-toggle" type="button" onClick={() => technology.setPaused(!technology.paused)}>{technology.paused ? "Play demos" : "Pause demos"}</button></div>
+          <div className="field-demo-controls" aria-label="Technology demonstrations">{demos.map((item, index) => <button type="button" aria-pressed={index === demo} onClick={() => setDemo(index)} key={item.title}>{item.title}</button>)}</div>
           <div className="field-demo" key={demo}>
             <div className={"field-demo-art field-demo-" + demo} aria-hidden="true">
               {demo === 0 && <><img src={photo("lab")} alt="" loading="lazy" /><i /><span>Possible defect → inspector review</span></>}
