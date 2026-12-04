@@ -3,7 +3,7 @@ import { Contract, JsonRpcProvider, id } from "ethers";
 import { deadlineFromLatest, localChainTime, parseTotalEth, showTotalEth } from "../src/local-auction.mjs";
 
 const read = async (file) => JSON.parse(await readFile(new URL("../public/" + file, import.meta.url), "utf8"));
-const deployment = await read("local-deployment.json");
+const deployment = process.env.AGROTRUST_DEPLOYMENT ? JSON.parse(await readFile(process.env.AGROTRUST_DEPLOYMENT, "utf8")) : await read("local-deployment.json");
 const fixtures = await read("agriculture-demo.json");
 const provider = new JsonRpcProvider("http://127.0.0.1:8545");
 if (deployment.chainId !== 31337 || (await provider.getNetwork()).chainId !== 31337n) throw new Error("Expected local Hardhat chain.");

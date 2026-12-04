@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Contract, JsonRpcProvider, id } from "ethers";
 
-const deploy = JSON.parse(await readFile(new URL("../frontend/public/local-deployment.json", import.meta.url)));
+const deploy = JSON.parse(await readFile(process.env.AGROTRUST_DEPLOYMENT ?? new URL("../frontend/public/local-deployment.json", import.meta.url)));
 const rpc = new JsonRpcProvider("http://127.0.0.1:8545");
 assert.equal((await rpc.getNetwork()).chainId, 31337n);
 const admin = await rpc.getSigner(0);

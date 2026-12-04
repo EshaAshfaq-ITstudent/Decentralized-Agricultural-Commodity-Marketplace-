@@ -6,7 +6,7 @@ import { Contract, JsonRpcProvider, id } from "ethers";
 import WebSocket from "ws";
 
 const base = "http://127.0.0.1:3001";
-const deployment = JSON.parse(await readFile(new URL("../frontend/public/local-deployment.json", import.meta.url), "utf8"));
+const deployment = JSON.parse(await readFile(process.env.AGROTRUST_DEPLOYMENT ?? new URL("../frontend/public/local-deployment.json", import.meta.url), "utf8"));
 const provider = new JsonRpcProvider("http://127.0.0.1:8545");
 const admin = await provider.getSigner(0);
 const buyer = await provider.getSigner(1);
