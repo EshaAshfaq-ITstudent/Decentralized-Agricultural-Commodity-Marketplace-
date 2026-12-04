@@ -172,7 +172,7 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
       <button className="secondary" onClick={() => void refresh()}>Refresh chain data</button>
     </div>
     {error && <p role="alert" className="notice">{error}</p>}
-    {tx && <p className="toast" role="status"><span>{tx}</span><button aria-label="Dismiss transaction message" onClick={() => setTx("")}>?</button></p>}
+    {tx && <p className="toast" role="status"><span>{tx}</span><button aria-label="Dismiss transaction message" onClick={() => setTx("")}>Dismiss</button></p>}
     {pendingAction && <ConfirmAction cancel={() => setPendingAction(undefined)} confirm={() => {
       setPendingAction(undefined);
       pendingAction.run();
@@ -186,9 +186,28 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
     </section>}
     {view === "overview" &&     <div className="grid gap-4 sm:grid-cols-3">
       {["Open", "Awaiting finalization", "Finalized"].map((state) => <div className="panel" key={state}>
-        <p className="muted">{state}</p><strong className="result">{loading || error ? "?" : rows.filter((item) => status(item, seconds) === state).length}</strong>
+        <p className="muted">{state}</p><strong className="result">{loading || error ? "-" : rows.filter((item) => status(item, seconds) === state).length}</strong>
       </div>)}
     </div>}
+    {view === "overview" && !loading && !error && <section className="panel grid gap-3">
+      <h2>Auction status by market</h2>
+      {rows.length === 0 ? <p className="muted">No auctions have been created on this deployment.</p> : (
+        <div className="grid gap-4 sm:grid-cols-2">{modes.map((kind) => {
+          const matching = rows.filter((item) => item.mode === kind);
+          return <div key={kind} className="grid gap-2">
+            <h3 className="font-semibold">{kind === "ForwardAuction" ? "Forward sales" : "Reverse requests"} ({matching.length})</h3>
+            {["Open", "Awaiting finalization", "Finalized", "Cancelled"].map((state) => {
+              const count = matching.filter((row) => status(row, seconds) === state).length;
+              return <div key={state} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+                <span className="muted">{state}</span><strong>{count}</strong>
+                <progress className="col-span-2 h-2 w-full accent-emerald-800" aria-label={state + " " + kind} value={count} max={Math.max(1, matching.length)} />
+              </div>;
+            })}
+          </div>;
+        })}</div>
+      )}
+      <p className="muted">Latest 50 auctions per contract. Counts are based on confirmed chain state.</p>
+    </section>}
     {(view === "overview" || view === "market") && <section className="panel grid gap-4">
       <h2>{view === "overview" ? "Recent on-chain auctions" : "Auction catalogue"}</h2>
       <div className="flex flex-wrap gap-3">

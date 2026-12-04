@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Contract, JsonRpcProvider, id } from "ethers";
 import { deadlineFromLatest, localChainTime, parseTotalEth } from "../src/local-auction.mjs";
 
-const deployment = JSON.parse(await readFile(new URL("../public/local-deployment.json", import.meta.url)));
+const deployment = JSON.parse(await readFile(process.env.AGROTRUST_DEPLOYMENT ?? new URL("../public/local-deployment.json", import.meta.url)));
 const provider = new JsonRpcProvider("http://127.0.0.1:8545");
 assert.equal((await provider.getNetwork()).chainId, 31337n);
 assert.equal(deployment.chainId, 31337);
