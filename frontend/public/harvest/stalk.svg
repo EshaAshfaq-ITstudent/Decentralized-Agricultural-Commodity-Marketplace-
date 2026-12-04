@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 580" fill="none">
+<defs><linearGradient id="grain" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ecd598"/><stop offset="1" stop-color="#99723c"/></linearGradient>
+<g id="stem"><path d="M5 570Q45 400 39 244T28 48" stroke="#b69155" stroke-width="3"/><path d="M40 285Q0 251 5 218Q39 224 42 265M42 233Q77 195 72 167Q46 176 40 217M38 202Q1 165 5 136Q34 144 39 187M37 153Q65 122 62 99Q41 104 34 139M34 120Q6 94 9 67Q30 77 34 111M30 76Q49 42 33 12Q22 36 30 76" fill="url(#grain)"/><path d="M9 223L0 190m72-22 8-30M8 140 0 111m62-12 6-23M10 69 4 43m29-30L31 0" stroke="#e0b975" stroke-width="1.4"/></g></defs>
+<use href="#stem" transform="translate(100 8) rotate(6 0 500)"/><use href="#stem" transform="translate(83 95) rotate(-16 0 400) scale(.86)"/><use href="#stem" transform="translate(138 126) rotate(22 0 390) scale(.74)"/>
+</svg>

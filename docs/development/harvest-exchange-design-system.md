@@ -34,3 +34,11 @@ The production frontend build passed. Local suites passed with 3 frontend, 3 bac
 ## Component patterns
 
 Use the existing shell spacing before introducing new tokens. A compact control can use a half-rem gap, labels and controls can use a three-quarter-rem gap, and cards use roughly one rem of internal padding. Use Lucide Menu for the mobile navigation toggle, Printer for the certificate print action, and BadgeCheck for a verified result. Pair icons with text or an accessible name. Use primary actions for the next step and secondary actions for alternatives. For example, the trade ticket can use a primary Review Bid button and the shared ConfirmAction component with a secondary Cancel action. Keep labels visible during data entry and put result announcements near the action that triggered them. Use short opacity or color transitions for interactive feedback and disable scan animation when reduced motion is requested.
+
+## Creative landing follow-up
+
+December 4, 2026. The follow-up for #29 and PR #30 replaces the public composition with full-bleed field photography, a layered hero, a glass information panel, commodity photography, a pausable ticker, an alternating timeline, and explicitly illustrative technology demonstrations. The browser checks observed different transforms for the photo, foreground, panel, and CTA, a five-image photo trail, scroll arrival, ticker pause, theme persistence, three technology modes, marketplace navigation, and a 390px page without horizontal scrolling. The static reduced-motion CSS is present. An OS-level reduced-motion browser pass and a video recording were not performed.
+
+Original AI-generated field and commodity photographs are bundled as optimized WebP assets in frontend/public/harvest. The isolated foreground wheat SVG was drawn for this landing page. The Ethereum mark is the repository's existing brand asset. No packages were added. Motion uses native pointer events, interpolated requestAnimationFrame updates, IntersectionObserver and CSS. The glass panel, trail and ticker are decorative. Real product links continue to use existing routes.
+
+Motion and composition references consulted were [Codrops](https://tympanus.net/codrops/) and the [GSAP Showcase](https://gsap.com/showcase/).
