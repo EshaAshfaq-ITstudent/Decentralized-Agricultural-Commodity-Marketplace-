@@ -1,3 +1,4 @@
+import { ConfirmAction } from "./ConfirmAction";
 import { Link, useParams } from "react-router-dom";
 import { CertificateCard, type Certificate } from "./CertificateCard";
 import { readSession, saveSession } from "./session";
@@ -9,8 +10,8 @@ import { deployments, signer, submitTransaction, wallet } from "./chain";
 type Inspection = { id: string; lotRef: string; status: string; requester: string; inspector?: string;
   reportHash?: string; certificateId?: string; remarks?: string; evidenceMime?: string;
   prediction?: { label: string; damage_score: number; model_version: string; review_required?: boolean } };
-type Thread = { id: string; opener: string; counterparty: string; auctionRef: string };
-type Message = { id: string; author: string; text: string };
+type Thread = { createdAt?: string; id: string; opener: string; counterparty: string; auctionRef: string };
+type Message = { createdAt?: string; id: string; author: string; text: string };
 
 export function Workspace({ view: tab }: { view: "inspections" | "negotiations" | "verify" }) {
   const [saved, setSaved] = useState(readSession);
@@ -25,6 +26,10 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
   const [threadId, setThreadId] = useState("");
   const [certificate, setCertificate] = useState<Certificate>();
   const [busy, setBusy] = useState(false);
+  const [inspectionStatus, setInspectionStatus] = useState("");
+  const [inspectionQuery, setInspectionQuery] = useState("");
+  const [decision, setDecision] = useState<{ item: Inspection; reject: boolean; reportHash: string; remarks: string }>();
+  const activeThread = threads.find((entry) => entry.id === threadId);
 
 
   useEffect(() => {
@@ -134,7 +139,15 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
         <label>Lot reference (bytes32) <input required name="lot" pattern="0x[0-9a-fA-F]{64}" /></label>
         <button disabled={busy} className="primary">Request inspection</button>
       </form>
-      {inspections.map((item) => <article className="notice grid gap-3" key={item.id}>
+      <div className="flex flex-wrap gap-2">
+        <label>Search inspections <input value={inspectionQuery} onChange={(event) => setInspectionQuery(event.target.value)} /></label>
+        <label>Status <select value={inspectionStatus} onChange={(event) => setInspectionStatus(event.target.value)}>
+          <option value="">All states</option>{["REQUESTED", "APPROVED", "REJECTED", "CERTIFIED"].map((state) => <option key={state}>{state}</option>)}
+        </select></label>
+      </div>
+      {!inspections.length && <p className="muted">Load the inspection queue or your requests to see records here.</p>}
+      {inspections.filter((item) => (!inspectionStatus || item.status === inspectionStatus) &&
+        (item.lotRef + " " + item.id).toLowerCase().includes(inspectionQuery.trim().toLowerCase())).map((item) => <article className="notice grid gap-3" key={item.id}>
         <p className="break-all"><span className="status-pill">{item.status}</span> {item.lotRef}</p>
         {item.remarks && <p className="break-words">Inspector remarks: {item.remarks}</p>}
         {item.prediction && <p>Advisory: {item.prediction.label} ? {(item.prediction.damage_score * 100).toFixed(1)}% damage score ? {item.prediction.model_version}{item.prediction.review_required ? " ? Manual review recommended" : ""}</p>}
@@ -157,8 +170,9 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
         {item.status === "REQUESTED" && <form className="grid gap-2" onSubmit={(event) => submit(event, async (form) => {
           const reportHash = text(form, "report");
           const reject = text(form, "decision") === "reject";
-          const updated = await request<Inspection>("/inspections/" + item.id + (reject ? "/reject" : "/approve"), "POST", { reportHash, remarks: text(form, "remarks") });
-          setInspections((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry));
+          const remarks = text(form, "remarks");
+          if (reject ? !remarks : !isHexString(reportHash, 32)) throw new Error(reject ? "Enter rejection remarks." : "Enter a 32-byte report hash.");
+          setDecision({ item, reject, reportHash, remarks });
         })}>
           <label>Decision <select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
           <label>Inspection report Keccak-256 hash <input name="report" pattern="0x[0-9a-fA-F]{64}" /></label>
@@ -182,7 +196,15 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
         {item.certificateId && <Link className="table-link" to={"/certificates/" + item.certificateId}>Certificate #{item.certificateId}</Link>}
       </article>)}
     </>}
-    {tab === "negotiations" && session && <>
+    {decision && session && <ConfirmAction title={decision.reject ? "Reject inspection" : "Approve inspection"} confirmLabel="Record decision" cancel={() => setDecision(undefined)} confirm={() => {
+      const { item, reject, reportHash, remarks } = decision;
+      setDecision(undefined);
+      void task(async () => {
+        const updated = await request<Inspection>("/inspections/" + item.id + (reject ? "/reject" : "/approve"), "POST", { reportHash, remarks });
+        setInspections((previous) => previous.map((entry) => entry.id === updated.id ? updated : entry));
+      });
+    }}>This decision locks the current inspection. {decision.reject ? "Rejection will prevent certificate issuance for this request." : "Approval records the report hash. Issuance is a separate wallet transaction."}</ConfirmAction>}
+    {tab === "negotiations" && session && <div className="negotiation-split" data-thread={!!threadId}><aside className="thread-list grid content-start gap-3"><h2>Conversations</h2>
       <button className="secondary" disabled={busy} onClick={() => void task(async () => setThreads(await request("/negotiations")))}>Load my negotiations</button>
       <form className="grid gap-2" onSubmit={(event) => submit(event, async (form) => {
         const thread = await request<Thread>("/negotiations", "POST", { counterparty: text(form, "party"), auctionRef: ref(text(form, "auction")) });
@@ -195,9 +217,15 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
       {threads.map((thread) => <button className="secondary break-all text-left" key={thread.id} disabled={busy} onClick={() => void task(async () => {
         setMessages(await request("/negotiations/" + thread.id + "/messages"));
         setThreadId(thread.id);
-      })}>{thread.counterparty.toLowerCase() === account.toLowerCase() ? thread.opener : thread.counterparty} | {thread.auctionRef}</button>)}
+      })}><span className="technical">{(thread.counterparty.toLowerCase() === account.toLowerCase() ? thread.opener : thread.counterparty).slice(0, 12)}...</span><span className="block muted">Auction {thread.auctionRef.slice(0, 12)}... {thread.createdAt && " | " + new Date(thread.createdAt).toLocaleDateString()}</span></button>)}
+      </aside><section className="thread-detail grid content-start gap-3">
+      {!threadId && <p className="muted">Select a conversation to see its messages.</p>}
       {threadId && <>
-        {messages.map((message) => <p className="notice break-all" key={message.id}><strong>{message.author.slice(0, 10)}</strong> {message.text}</p>)}
+        <button className="secondary justify-self-start" onClick={() => setThreadId("")}>Back to conversations</button>
+        <h2>Negotiation</h2>{activeThread && <p className="technical break-all">Auction {activeThread.auctionRef}</p>}
+        {!messages.length && <p className="muted">No messages in this conversation yet.</p>}
+        {messages.map((message) => <article className="message-bubble break-words" data-own={message.author.toLowerCase() === account.toLowerCase()} key={message.id}>
+          <p className="muted technical">{message.author.slice(0, 10)} {message.createdAt && "| " + new Date(message.createdAt).toLocaleString()}</p><p>{message.text}</p></article>)}
         <form className="grid gap-2" onSubmit={(event) => submit(event, async (form) => {
           const message = await request<Message>("/negotiations/" + threadId + "/messages", "POST", { text: text(form, "message") });
           setMessages((previous) => [message, ...previous]);
@@ -206,7 +234,7 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
           <button className="primary" disabled={busy}>Send</button>
         </form>
       </>}
-    </>}
+      </section></div>}
     {tab === "verify" && <>
       <form className="grid gap-2 no-print" onSubmit={(event) => submit(event, async (form) => {
         setCertificate(undefined);

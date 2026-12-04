@@ -1,3 +1,4 @@
+import { Brand } from "./Landing";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Printer } from "lucide-react";
 import QRCode from "qrcode";
@@ -17,11 +18,11 @@ export function CertificateCard({ certificate }: { certificate: Certificate }) {
   }, [verification]);
   return <article className="certificate-print panel grid gap-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3"><BadgeCheck size={27} aria-hidden="true" /><h2>Quality certificate #{certificate.id}</h2></div>
+      <div className="grid gap-3"><Brand /><h2>Quality certificate #{certificate.id}</h2></div>
       <button className="secondary no-print inline-flex items-center gap-2" onClick={() => window.print()}><Printer size={17} /> Print certificate</button>
     </div>
-    <dl className="grid gap-3 break-all">
-      <div><dt>Status</dt><dd>{certificate.revoked ? "Revoked" : certificate.valid ? "Valid" : "Expired or invalid"}</dd></div>
+    <dl className="certificate-meta grid gap-3 break-all">
+      <div><dt>Verification status</dt><dd>{certificate.revoked ? "Revoked" : certificate.valid ? <span className="verified-mark"><BadgeCheck size={20} aria-hidden="true"/> Valid</span> : certificate.expiresAt * 1000 <= Date.now() ? "Expired" : "Invalid"}</dd></div>
       <div><dt>Lot reference</dt><dd>{certificate.lotRef}</dd></div>
       <div><dt>Report hash</dt><dd>{certificate.reportHash}</dd></div>
       <div><dt>Issuing wallet</dt><dd>{certificate.issuer}</dd></div>
