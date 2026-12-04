@@ -42,6 +42,6 @@ The extension approval/rejection and printing steps need human execution. Automa
 
 ## Integration and review order
 
-After approval, preserve full commit ancestry. Merge the base first and retarget each child to the target with its parents present. Review each new diff and rerun CI. Suggested order is #6 then #26 for contracts, and #7 then #12 for ML setup. The training branch #14 can follow #12 independently. The app stack is #13, #15, #20, #25, #27, then the final delivery PR. There is no reason to close earlier issues as duplicates solely because a later PR builds on them.
+After approval, preserve full commit ancestry. Merge the base first and retarget each child to the target with its parents present. Review each new diff and rerun CI. Suggested order is #6 then #26 for contracts, and #7 then #12 for ML setup. The training branch #14 can follow #12 independently. The app stack is #13, #15, #20, #25, #27, then #28. There is no reason to close earlier issues as duplicates solely because a later PR builds on them.
 
 Do not treat a chain confirmation as a payment settlement. Marketplace supplies canonical lots and eligibility. Escrow consumes confirmed winners and exact wei amounts. Warehouse attests custody and inspection handoff. Logistics uses settled shipment references.
