@@ -88,7 +88,7 @@ function Shell() {
   const crumb = navigation.find((item) => item.to === route.pathname)?.label
     ?? (route.pathname.startsWith("/reverse/") ? "Reverse auction" : route.pathname.startsWith("/auctions/") ? "Forward auction" : "Certificate verification");
 
-  if (route.pathname === "/") return <Landing />;
+  if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
   return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     {menu && <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMenu(false)} />}

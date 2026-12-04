@@ -42,3 +42,11 @@ December 4, 2026. The follow-up for #29 and PR #30 replaces the public compositi
 Original AI-generated field and commodity photographs are bundled as optimized WebP assets in frontend/public/harvest. The isolated foreground wheat SVG was drawn for this landing page. The Ethereum mark is the repository's existing brand asset. No packages were added. Motion uses native pointer events, interpolated requestAnimationFrame updates, IntersectionObserver and CSS. The glass panel, trail and ticker are decorative. Real product links continue to use existing routes.
 
 Motion and composition references consulted were [Codrops](https://tympanus.net/codrops/) and the [GSAP Showcase](https://gsap.com/showcase/).
+
+## GreenFarm-inspired art direction revision
+
+December 4, 2026. The public landing uses the published [GreenFarm / ABUNDANCE concept](https://dribbble.com/shots/26058212-Sustainable-Agriculture-Website-Where-Design-Meets-Cultivation) as composition inspiration. AgroTrust uses its own photography, brand, copy and layout. The daylight field, laboratory scene and transparent wheat stalks are original generated imagery optimized as WebP. Existing commodity and dusk imagery are retained. No runtime dependencies were added.
+
+The hero uses three pointer-driven depths and a single clipped optical lens, with pointer and reduced-motion media gates. The journey uses a bounded sticky section, CSS perspective and scroll-linked card transforms. It becomes a native horizontal snap rail on small screens and under reduced motion. The landing theme control shares the existing workspace preference. The footer shows the local chain only after the existing RPC responds with chain 31337.
+
+Browser checks covered light and dark themes, independent hero transforms, lens activation, desktop scene advancement and card depth, keyboard interaction, the 390px layout and horizontal reel advancement, and all seven footer workspace destinations. The production build and three existing frontend tests passed. The mobile flat presentation was checked in the browser. OS-level reduced motion and video recording were not exercised.
