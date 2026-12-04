@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Wheat } from "lucide-react";
 import { rpc } from "./chain";
@@ -28,85 +28,80 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return <span className={"harvest-brand" + (compact ? " compact" : "")}><img src={mark} alt="" width="36" height="36" /><span>agrotrust</span></span>;
 }
 
-function Journey() {
-  const section = useRef<HTMLElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const [flat, setFlat] = useState(false);
+function useRotation(advance: () => void, delay: number) {
+  const region = useRef<HTMLElement>(null);
+  const [paused, setPaused] = useState(false);
+  const advanceRef = useRef(advance);
+  useEffect(() => { advanceRef.current = advance; }, [advance]);
   useEffect(() => {
-    const area = section.current;
-    const rail = track.current;
-    if (!area || !rail) return;
-    const media = matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)");
-    const cards = Array.from(rail.querySelectorAll<HTMLElement>(".reel-card"));
-    let frame = 0;
-    const draw = () => {
-      frame = 0;
-      setFlat(media.matches);
-      const distance = Math.max(1, area.offsetHeight - (rail.parentElement?.offsetHeight ?? 0));
-      const progress = media.matches
-        ? rail.scrollLeft / (cards[1]?.offsetLeft - cards[0]?.offsetLeft || 1)
-        : Math.min(3, Math.max(0, (-area.getBoundingClientRect().top + 16) / distance * 3));
-      const scene = Math.min(3, Math.max(0, Math.round(progress)));
-      setActive(scene);
-      cards.forEach((card, index) => {
-        const offset = index - progress;
-        card.style.setProperty("--offset", String(offset));
-        card.style.setProperty("--depth", String(Math.abs(offset)));
-        card.style.zIndex = String(10 - Math.round(Math.abs(offset) * 2));
-      });
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
-    addEventListener("scroll", schedule, { passive: true });
-    addEventListener("resize", schedule);
-    rail.addEventListener("scroll", schedule, { passive: true });
-    media.addEventListener("change", schedule);
-    draw();
+    const section = region.current;
+    if (!section || paused) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let timer = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearInterval(timer);
+      if (!entry.isIntersecting) return;
+      timer = window.setInterval(() => {
+        if (!reduced.matches && !document.hidden && !section.matches(":focus-within") && !section.querySelector("a:hover, button:hover")) advanceRef.current();
+      }, delay);
+    }, { threshold: .35 });
+    observer.observe(section);
     return () => {
-      cancelAnimationFrame(frame);
-      removeEventListener("scroll", schedule);
-      removeEventListener("resize", schedule);
-      rail.removeEventListener("scroll", schedule);
-      media.removeEventListener("change", schedule);
+      observer.disconnect();
+      window.clearInterval(timer);
     };
-  }, []);
+  }, [delay, paused]);
+  return { region, paused, setPaused };
+}
 
+function Journey() {
+  const track = useRef<HTMLDivElement>(null);
+  const [turn, setTurn] = useState(0);
+  const count = stages.length;
+  const wrap = (index: number) => ((index % count) + count) % count;
+  const active = wrap(turn);
   const go = (index: number) => {
-    const area = section.current;
+    const next = wrap(index);
     const rail = track.current;
-    if (!area || !rail || index < 0 || index >= stages.length) return;
-    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-    if (flat) {
-      const card = rail.children[index] as HTMLElement;
-      rail.scrollTo({ left: card.offsetLeft - (rail.children[0] as HTMLElement).offsetLeft, behavior });
-    } else {
-      const start = area.getBoundingClientRect().top + scrollY - 16;
-      const distance = area.offsetHeight - (rail.parentElement?.offsetHeight ?? 0);
-      window.scrollTo({ top: start + index * distance / 3, behavior });
-    }
+    setTurn(turn + index - active);
+    if (!rail || !matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches) return;
+    const card = rail.children[next] as HTMLElement;
+    rail.scrollTo({ left: card.offsetLeft - (rail.children[0] as HTMLElement).offsetLeft,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(next - active) > 1 ? "instant" : "smooth" });
   };
-
-  return <section className="field-journey" id="how-it-works" ref={section} aria-label="Four scenes from harvest to settlement" onKeyDown={(event) => {
+  const { region, paused, setPaused } = useRotation(() => go(active + 1), 5200);
+  return <section className="field-journey" id="how-it-works" ref={region} aria-label="Four scenes from harvest to settlement" onKeyDown={(event) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
     go(active + (event.key === "ArrowRight" ? 1 : -1));
   }}>
     <div className="reel-pin">
       <div className="reel-header"><div><p className="field-kicker">The journey</p><h2>Follow the lot.</h2></div>
-        <div className="reel-controls"><button type="button" aria-label="Previous scene" disabled={!active} onClick={() => go(active - 1)}><ArrowLeft size={20} /></button>
-          <span aria-live="polite">0{active + 1} / 04</span><button type="button" aria-label="Next scene" disabled={active === 3} onClick={() => go(active + 1)}><ArrowRight size={20} /></button></div>
+        <div className="reel-controls"><button type="button" aria-label="Previous scene" onClick={() => go(active - 1)}><ArrowLeft size={20} /></button>
+          <span>0{active + 1} / 0{count}</span><button type="button" aria-label="Next scene" onClick={() => go(active + 1)}><ArrowRight size={20} /></button>
+          <button className="rotation-toggle" type="button" onClick={() => setPaused(!paused)}>{paused ? "Play" : "Pause"}</button></div>
       </div>
-      <div className="reel-track" ref={track}>{stages.map((stage, index) => <article className="reel-card" key={stage.title} aria-hidden={!flat && active !== index ? true : undefined}>
-        <img src={photo(stage.image)} alt="" loading="lazy" /><div className="reel-caption"><p className="field-kicker">Scene 0{index + 1}</p><h3>{stage.title}</h3><p>{stage.text}</p>
-        <Link to={stage.route} tabIndex={!flat && active !== index ? -1 : undefined}>{stage.action} <ArrowUpRight size={16} /></Link></div>
-      </article>)}</div>
+      <div className="reel-track" ref={track} onScroll={(event) => {
+        if (!matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)").matches) return;
+        const rail = event.currentTarget;
+        const first = rail.children[0] as HTMLElement;
+        const second = rail.children[1] as HTMLElement;
+        const index = Math.round(rail.scrollLeft / (second.offsetLeft - first.offsetLeft || 1));
+        setTurn(Math.min(count - 1, Math.max(0, index)));
+      }}>{stages.map((stage, index) => {
+        const position = wrap(index - active);
+        return <article className="reel-card" key={stage.title} data-orbit={position} style={{ "--orbit-angle": ((index - turn) * 90) + "deg" } as CSSProperties}>
+          <img src={photo(stage.image)} alt="" loading="lazy" /><div className="reel-caption"><p className="field-kicker">Scene 0{index + 1}</p><h3>{stage.title}</h3><p>{stage.text}</p>
+          <Link to={stage.route}>{stage.action} <ArrowUpRight size={16} /></Link></div>
+        </article>;
+      })}</div>
     </div>
   </section>;
 }
-
 export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: string) => void }) {
   const hero = useRef<HTMLElement>(null);
   const [demo, setDemo] = useState(0);
+  const technology = useRotation(() => setDemo((current) => (current + 1) % demos.length), 6500);
   const [localChain, setLocalChain] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -183,10 +178,10 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
         </Link>)}</div>
       </section>
       <Journey />
-      <section className="field-tech" id="technology">
+      <section className="field-tech" id="technology" ref={technology.region}>
         <div className="field-section">
           <div className="field-heading"><p className="field-kicker">The technology</p><h2>See the evidence.</h2></div>
-          <div className="field-demo-controls" aria-label="Technology demonstrations">{demos.map((item, index) => <button type="button" aria-pressed={index === demo} onClick={() => setDemo(index)} key={item.title}>{item.title}</button>)}</div>
+          <div className="field-demo-controls" aria-label="Technology demonstrations">{demos.map((item, index) => <button type="button" aria-pressed={index === demo} onClick={() => setDemo(index)} key={item.title}>{item.title}</button>)}<button className="rotation-toggle" type="button" onClick={() => technology.setPaused(!technology.paused)}>{technology.paused ? "Play demos" : "Pause demos"}</button></div>
           <div className="field-demo" key={demo}>
             <div className={"field-demo-art field-demo-" + demo} aria-hidden="true">
               {demo === 0 && <><img src={photo("lab")} alt="" loading="lazy" /><i /><span>Possible defect → inspector review</span></>}

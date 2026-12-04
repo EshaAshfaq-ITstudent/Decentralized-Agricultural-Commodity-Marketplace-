@@ -1,3 +1,16 @@
+@property --orbit-angle { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+.field-demo > div:last-child { animation:field-evidence .45s both; }
+.rotation-toggle { white-space:nowrap; }
+.reel-controls .rotation-toggle { width:auto; min-width:3.5rem; padding-inline:.55rem; font-size:.75rem; }
+@media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+ .reel-card[data-orbit="0"] { z-index:3; }
+ .reel-card[data-orbit="1"],.reel-card[data-orbit="3"] { z-index:2; }
+ .reel-card[data-orbit="2"] { z-index:1; }
+ .reel-card:not([data-orbit="0"]) a { visibility:hidden; }
+}
+@media (prefers-reduced-motion:reduce) {
+ .field-landing .rotation-toggle { display:none; }
+}
 .field-landing { --paper:#f5f3ea; --ink:#26362b; --muted-field:#566556; --line:#c9cbb7; --moss:#243d30; background:var(--paper); color:var(--ink); overflow:clip; padding-top:clamp(.6rem,2vw,1.6rem); }
 [data-theme=dark] .field-landing { --paper:#16241c; --ink:#f5f3ea; --muted-field:#c3ccb7; --line:#59695a; }
 .field-landing h1,.field-landing h2,.field-landing h3,.field-crop strong { font-family:var(--display); font-weight:560; letter-spacing:-.055em; line-height:1; margin:0; }
@@ -51,20 +64,16 @@
 .field-crop strong { font-size:clamp(1.8rem,3.35vw,3.4rem); }
 .field-crop svg { position:absolute; right:1rem; bottom:1.1rem; transition:transform .3s; }
 .field-crop:hover svg { transform:translate(4px,-4px); }
-.field-journey { height:calc(min(660px,82svh) + 108svh); position:relative; background:#dce2c8; color:#243d30; padding-block:.5rem; }
+.field-journey { position:relative; background:#dce2c8; color:#243d30; padding-block:.5rem; }
 [data-theme=dark] .field-journey { background:#304434; color:#f5f3ea; }
-.reel-pin { position:sticky; top:16px; height:min(660px,82svh); display:grid; grid-template-rows:auto minmax(0,1fr); padding-block:clamp(1rem,3vw,2.5rem); }
+.reel-pin { position:relative; height:clamp(31rem,75svh,42rem); display:grid; grid-template-rows:auto minmax(0,1fr); padding-block:clamp(1rem,3vw,2.5rem); }
 .reel-header { display:flex; align-items:end; justify-content:space-between; gap:1rem; }
 .reel-controls { display:flex; align-items:center; gap:clamp(.35rem,1.25vw,.9rem); flex:none; }
 .reel-controls button { width:2.55rem; height:2.55rem; display:grid; place-items:center; border:1px solid; border-radius:50%; color:inherit; }
 .reel-controls button:disabled { opacity:.45; }
 .reel-controls span { font: .8rem var(--mono); }
-.reel-track { min-height:0; position:relative; perspective:1150px; overflow:hidden; }
-.reel-card { --offset:0; --depth:0; position:absolute; inset:6% auto 2% 50%; width:min(65%,850px); border-radius:1.4rem 3.5rem 1.4rem 1.4rem; overflow:hidden; background:#243d30; color:#f5f3ea; box-shadow:0 .9rem 2rem #1426193d; transform:translateX(-50%) translateX(calc(var(--offset) * min(41vw,525px))) translateZ(calc(var(--depth) * -270px)) rotateY(calc(var(--offset) * -17deg)) scale(calc(1 - min(var(--depth),2) * .06)); opacity:clamp(.15,calc(1 - var(--depth) * .32),1); }
-.reel-card:nth-child(2) { --offset:1; --depth:1; }
-.reel-card:nth-child(3) { --offset:2; --depth:2; }
-.reel-card:nth-child(4) { --offset:3; --depth:3; }
-.reel-card[aria-hidden=true] { pointer-events:none; }
+.reel-track { min-height:0; position:relative; perspective:1150px; overflow:hidden; isolation:isolate; }
+.reel-card { position:absolute; inset:6% auto 2% 50%; width:min(65%,850px); border-radius:1.4rem 3.5rem 1.4rem 1.4rem; overflow:hidden; background:#243d30; color:#f5f3ea; box-shadow:0 .9rem 2rem #1426193d; transform:translateX(-50%) translate3d(calc(sin(var(--orbit-angle)) * min(38vw,480px)),calc((1 - cos(var(--orbit-angle))) * -22px),calc((cos(var(--orbit-angle)) - 1) * 250px)) rotateY(calc(sin(var(--orbit-angle)) * -25deg)); opacity:calc(.60 + .40 * cos(var(--orbit-angle))); transition:--orbit-angle .95s cubic-bezier(.35,0,.2,1); }
 .reel-card > img { width:100%; height:100%; object-fit:cover; }
 .reel-card::after { content:""; position:absolute; inset:20% 0 0; background:linear-gradient(transparent,#0b1a10f5); pointer-events:none; }
 .reel-caption { position:absolute; inset:auto 0 0; z-index:1; padding:clamp(.85rem,3vw,2.5rem); }
