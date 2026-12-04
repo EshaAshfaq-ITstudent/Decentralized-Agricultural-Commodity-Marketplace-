@@ -269,3 +269,12 @@ table { font-size:.875rem; } th,td { border-color:var(--border); } th { backgrou
  .certificate-print > .flex > .grid { min-width:0; max-width:100%; }
  .certificate-print h2 { overflow-wrap:anywhere; }
 }
+@media (max-width:540px) {
+ .topbar .top-actions { flex:1 0 100%; justify-content:flex-end; margin-left:0; }
+ .topbar .wallet-button { max-width:100%; white-space:normal; }
+ .certificate-print > .flex > * { min-width:0; max-width:100%; }
+ .certificate-print > .flex > .grid { width:100%; grid-template-columns:minmax(0,1fr); }
+ .certificate-print .harvest-brand { display:flex; }
+ .certificate-print .harvest-brand span,.certificate-print .muted { overflow-wrap:anywhere; min-width:0; }
+ .certificate-print .secondary { white-space:normal; }
+}
