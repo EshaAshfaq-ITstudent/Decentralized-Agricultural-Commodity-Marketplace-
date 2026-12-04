@@ -212,3 +212,5 @@ ml/grain-quality/requirements.txt
 ml/grain-quality/test_api.py
 ml/grain-quality/train_cnn.py
 ```
+
+Cross-stack merge check: a simulated merge of the app delivery and the Hardhat patch found an add/add conflict in the root .gitignore. Preserve the union of both sets of exclusions at the first cross-stack conflict and rerun the ignored credential and artifact checks. The simulated merge with the CNN training branch was clean. No merge was applied.
