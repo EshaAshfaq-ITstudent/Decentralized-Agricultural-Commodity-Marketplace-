@@ -1,17 +1,23 @@
-import { StrictMode, useEffect, useState } from "react";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/dm-sans";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import { Brand, Landing } from "./Landing";
+import { lazy, Suspense, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, Wallet, X } from "lucide-react";
-import { Workspace } from "./Workspace";
-import { Auctions } from "./Auctions";
-import { ModelEvaluation } from "./ModelEvaluation";
-import { QualityUpload } from "./QualityUpload";
 import { signer, wallet } from "./chain";
 import "./style.css";
 
+const Auctions = lazy(() => import("./Auctions").then((module) => ({ default: module.Auctions })));
+const Workspace = lazy(() => import("./Workspace").then((module) => ({ default: module.Workspace })));
+const QualityUpload = lazy(() => import("./QualityUpload").then((module) => ({ default: module.QualityUpload })));
+const ModelEvaluation = lazy(() => import("./ModelEvaluation").then((module) => ({ default: module.ModelEvaluation })));
+
 const navigation = [
-  { label: "Overview", to: "/", icon: ChartNoAxesCombined },
+  { label: "Overview", to: "/overview", icon: ChartNoAxesCombined },
   { label: "Marketplace", to: "/auctions", icon: Gavel },
+  { label: "Live auctions", to: "/live", icon: Activity },
   { label: "Reverse auctions", to: "/reverse", icon: PackageSearch },
   { label: "My activity", to: "/activity", icon: Activity },
   { label: "Negotiations", to: "/negotiations", icon: Handshake },
@@ -37,6 +43,17 @@ function AuctionDetail({ reverse = false }: { reverse?: boolean }) {
 function Shell() {
   const route = useLocation();
   const [menu, setMenu] = useState(false);
+  const [compact, setCompact] = useState(() => localStorage.getItem("agrotrust-sidebar") === "compact");
+  const [theme, setTheme] = useState(() => localStorage.getItem("agrotrust-theme") ?? "system");
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    const update = () => { document.documentElement.dataset.theme = theme === "system" ? (query.matches ? "dark" : "light") : theme; };
+    localStorage.setItem("agrotrust-theme", theme);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, [theme]);
+
   const [account, setAccount] = useState("");
   const [network, setNetwork] = useState("");
   const [walletNotice, setWalletNotice] = useState("");
@@ -56,7 +73,7 @@ function Shell() {
     provider.on?.("chainChanged", sync);
     return () => { live = false; provider.removeListener?.("accountsChanged", sync); provider.removeListener?.("chainChanged", sync); };
   }, []);
-  useEffect(() => { setMenu(false); window.scrollTo(0, 0); }, [route.pathname]);
+  useEffect(() => { setMenu(false); if (route.hash === "#create-auction") requestAnimationFrame(() => document.getElementById("create-auction")?.scrollIntoView()); else window.scrollTo(0, 0); }, [route.pathname, route.hash]);
 
   async function connect() {
     setConnecting(true);
@@ -71,27 +88,36 @@ function Shell() {
   const crumb = navigation.find((item) => item.to === route.pathname)?.label
     ?? (route.pathname.startsWith("/reverse/") ? "Reverse auction" : route.pathname.startsWith("/auctions/") ? "Forward auction" : "Certificate verification");
 
-  return <div className="app-shell">
+  if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
+  return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
     <a className="skip-link" href="#main-content">Skip to content</a>
     {menu && <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMenu(false)} />}
     <aside id="workspace-navigation" className={"sidebar" + (menu ? " is-open" : "")} onKeyDown={(event) => { if (event.key === "Escape") setMenu(false); }}>
-      <NavLink to="/" className="brand"><span className="brand-icon"><Leaf size={20} /></span><span>AgroTrust<small>Commodity workspace</small></span></NavLink>
+      <NavLink to="/" className="brand" aria-label="AgroTrust landing page"><Brand compact={compact} /></NavLink>
       <nav aria-label="Workspace navigation">
-        {navigation.map(({ label, to, icon: Icon }) => <NavLink key={to} to={to} end={to === "/"}><Icon size={18} aria-hidden="true" /><span>{label}</span></NavLink>)}
+        {navigation.map(({ label, to, icon: Icon }, index) => <div key={to}>
+          {(index === 0 || index === 6) && <p className="nav-group">{index === 0 ? "Workspace" : "Quality intelligence"}</p>}
+          <NavLink to={to} end={to === "/overview"} title={label} aria-label={label}><Icon size={18} aria-hidden="true" /><span>{label}</span></NavLink>
+        </div>)}
       </nav>
-      <div className="sidebar-foot"><span className="environment-dot" /> Local development <small>Hardhat | Chain 31337</small></div>
+      <div className="sidebar-foot"><img className="hardhat-symbol" src="/brand/hardhat-dark.svg" alt="" width="60" height="18" /><span className="network-caption">Hardhat development</span><small>Chain 31337</small>
+        <button className="collapse-control" type="button" aria-label={compact ? "Expand sidebar" : "Collapse sidebar"} title={compact ? "Expand sidebar" : "Collapse sidebar"} onClick={() => {
+          localStorage.setItem("agrotrust-sidebar", compact ? "expanded" : "compact"); setCompact(!compact);
+        }}><Menu size={17} aria-hidden="true"/><span>{compact ? "Expand" : "Collapse sidebar"}</span></button>
+      </div>
     </aside>
     <div className="workspace-shell">
       <header className="topbar">
         <div className="breadcrumbs"><button className="menu-toggle secondary" aria-controls="workspace-navigation" aria-expanded={menu} aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={19} /> : <Menu size={19} />}</button><span className="breadcrumb-root">Workspace</span><ChevronRight className="breadcrumb-root" size={14} /><strong>{crumb}</strong></div>
-        <div className="top-actions"><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><button className="wallet-button" disabled={connecting} onClick={() => void connect()}><Wallet size={17} aria-hidden="true" />{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect wallet"}</button></div>
+        <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><button className="wallet-button" disabled={connecting} onClick={() => void connect()}><img src="/brand/metamask.svg" alt="" width="20" height="20" />{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect MetaMask"}</button></div>
       </header>
       {walletNotice && <div className="toast" role="alert"><span>{walletNotice}</span><button aria-label="Dismiss wallet message" onClick={() => setWalletNotice("")}><X size={17} /></button></div>}
       <main id="main-content" className="main-content">
-        <Routes>
-          <Route path="/" element={<><Heading title="Trading overview" description="Follow commodity auctions, recent bids, and quality workflows." />
-            <section className="harvest-banner"><div><h2>Trade with a clearer view of your grain.</h2><p>Find active lots, compare offers, and verify quality records in one workspace.</p><NavLink className="hero-link" to="/auctions">Browse marketplace <ArrowUpRight size={17} /></NavLink></div><img src="/wheat-field.jpg" alt="Ripe wheat growing in a field" /></section>
+        <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading view" />}><Routes>
+          <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
+            <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
             <Auctions view="overview" account={account} /></>} />
+          <Route path="/live" element={<><Heading title="Live auctions" description="Follow open forward and reverse auctions on the local network." /><Auctions key="live" view="market" account={account} liveOnly /></>} />
           <Route path="/auctions" element={<><Heading title="Auction marketplace" description="Browse confirmed listings, compare leading prices, and create a sale." /><Auctions view="market" account={account} /></>} />
           <Route path="/auctions/:id" element={<AuctionDetail />} />
           <Route path="/reverse" element={<><Heading title="Reverse auction requests" description="Open a purchase request and compare offers from suppliers." /><Auctions view="market" direction="ReverseAuction" account={account} /></>} />
@@ -104,7 +130,7 @@ function Shell() {
           <Route path="/certificates" element={<><Heading title="Quality certificates" description="Look up the issuer, report hash, and current certificate status." /><Workspace key="verify" view="verify" /></>} />
           <Route path="/certificates/:certificateId" element={<><Heading title="Verify quality certificate" description="Check this certificate against the local registry." /><Workspace key={route.pathname} view="verify" /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        </Routes></Suspense>
       </main>
     </div>
   </div>;
