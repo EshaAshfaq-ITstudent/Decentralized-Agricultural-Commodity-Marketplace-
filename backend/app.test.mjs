@@ -23,7 +23,8 @@ test("wallet auth is one-use; routes validate data and enforce inspector role", 
   const signed = { wallet: address, signature };
   const session = await post("/auth/session", signed);
   assert.equal(session.status, 200);
-  const { token } = await session.json();
+  const { token, expiresIn } = await session.json();
+  assert.equal(expiresIn, 1800);
   assert.equal((await post("/auth/session", signed)).status, 401);
   assert.equal((await post("/inspections", { lotRef: "invalid" }, token)).status, 400);
   const created = await post("/inspections", { lotRef: id("lot") }, token);
@@ -31,4 +32,7 @@ test("wallet auth is one-use; routes validate data and enforce inspector role", 
   assert.equal((await created.json()).requester, address);
   assert.equal((await post("/inspections/11111111-1111-1111-1111-111111111111/approve", { reportHash: id("report") }, token)).status, 403);
   assert.equal((await fetch(base + "/certificates/9")).status, 404);
+  const future = Date.now() + (expiresIn + 1) * 1000;
+  context.mock.method(Date, "now", () => future);
+  assert.equal((await post("/inspections", { lotRef: id("lot") }, token)).status, 401);
 });

@@ -70,3 +70,7 @@ Interactive extension signing and the OS print dialog need a person with local w
 ## Security decisions
 
 Patch the existing tmp pin to 0.2.7 on the review branch stacked on contracts PR #6. The Hardhat Zod and Prisma CLI deepmerge dependency findings require compatible upstream upgrades. Keep services loopback-only and restrict evidence retrieval. Current-tree credential pattern checks and GitGuardian support the review, but do not establish full secret-history coverage.
+
+## Final delivery references
+
+See [traceability](member-2-traceability.md) and the [ten-minute demo and release order](member-2-final-demo.md). The optional model is enabled with AGROTRUST_CNN_MODEL and accessed with POST /predict?compare=true. The default and the inspection evidence link keep logistic regression. The evaluation route is /model-evaluation. The experimental CNN always requires manual review.

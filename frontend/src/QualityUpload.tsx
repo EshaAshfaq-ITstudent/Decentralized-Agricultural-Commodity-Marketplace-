@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 
-type Prediction = { label: "healthy" | "damage"; confidence: number; damage_score: number; model_version: string; review_required?: boolean };
+type Prediction = { label: "healthy" | "damage"; confidence: number; damage_score: number; model_version: string; review_required?: boolean; comparison?: Prediction };
 const recentPredictions: { timestamp: string; prediction: Prediction }[] = [];
 
 export function QualityUpload() {
@@ -9,6 +9,7 @@ export function QualityUpload() {
   const [prediction, setPrediction] = useState<Prediction>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [history, setHistory] = useState(() => [...recentPredictions]);
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export function QualityUpload() {
     try {
       const form = new FormData();
       form.set("image", image);
-      const response = await fetch("/quality-api/predict", { method: "POST", body: form });
+      const response = await fetch("/quality-api/predict" + (compare ? "?compare=true" : ""), { method: "POST", body: form });
       if (!response.ok) {
         const result = await response.json().catch(() => null);
         throw new Error(typeof result?.detail === "string" ? result.detail : "Prediction service is unavailable.");
@@ -57,6 +58,7 @@ export function QualityUpload() {
         }} />
       <p className="muted">JPEG, PNG, or WebP. Up to 5 MiB.</p>
       {preview && <img className="max-h-56 rounded-lg bg-slate-50 object-contain" src={preview} alt="Selected wheat kernel" />}
+      <label><input type="checkbox" checked={compare} disabled={pending} onChange={(event) => setCompare(event.target.checked)} /> Compare with experimental CNN</label>
       <button className="primary" disabled={!image || pending}>{pending ? "Analyzing..." : "Analyze image"}</button>
       {error && <p role="alert" className="text-red-800">{error}</p>}
     </form>
@@ -71,6 +73,12 @@ export function QualityUpload() {
           <div><dt>Model</dt><dd>{prediction.model_version}</dd></div>
         </dl>
       </> : <p className="muted">{pending ? "The model is checking the image." : "Your prediction will appear here after analysis."}</p>}
+      {prediction?.comparison && <div className="notice mt-4">
+        <h3 className="font-bold">Experimental CNN</h3>
+        <p>{prediction.comparison.model_version} | {prediction.comparison.label === "damage" ? "Leans damaged" : "Leans healthy"}</p>
+        <p>Damage score {(prediction.comparison.damage_score * 100).toFixed(1)}% | Manual review required</p>
+        <p className="muted">Academic demonstration. This score is not calibrated and does not determine certification.</p>
+      </div>}
       <p className="muted mt-4">Evaluated on controlled single-kernel photos. Independent lots and phone conditions remain unverified.</p>
       <p className="notice mt-6">Advisory only. An authorized inspector must approve the quality assessment before a certificate can be issued.</p>
     </section>
