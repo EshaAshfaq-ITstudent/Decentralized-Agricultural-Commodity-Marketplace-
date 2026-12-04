@@ -17,8 +17,8 @@ AgroTrust is a team project for growers, buyers, inspectors, warehouse operators
 
 Member 2's trading and quality demo is available on its development branch. The auction contracts, quality baseline, and follow-on UI and integration work are in open pull requests. Marketplace, escrow, warehousing, logistics, traceability, and forecasting describe the broader project scope. Check the relevant module branch or pull request for implementation status.
 
-- [Auction and certificate contracts](../../pull/6)
-- [Grain quality baseline](../../pull/7)
+- [Auction and certificate contracts](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/6)
+- [Grain quality baseline](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/7)
 - [Trading and quality handover](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/blob/member-2/29-harvest-exchange/docs/development/member-2-handover.md)
 - [Team MetaMask setup and Inspector verification](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/blob/member-2/29-harvest-exchange/docs/development/member-2-metamask-setup.md)
 
