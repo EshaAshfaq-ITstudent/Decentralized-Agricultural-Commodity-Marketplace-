@@ -4,6 +4,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useParams
 import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, Wallet, X } from "lucide-react";
 import { Workspace } from "./Workspace";
 import { Auctions } from "./Auctions";
+import { ModelEvaluation } from "./ModelEvaluation";
 import { QualityUpload } from "./QualityUpload";
 import { signer, wallet } from "./chain";
 import "./style.css";
@@ -15,6 +16,7 @@ const navigation = [
   { label: "My activity", to: "/activity", icon: Activity },
   { label: "Negotiations", to: "/negotiations", icon: Handshake },
   { label: "Grain assessment", to: "/quality", icon: FlaskConical },
+  { label: "Model evaluation", to: "/model-evaluation", icon: ChartNoAxesCombined },
   { label: "Inspector queue", to: "/inspections", icon: ClipboardCheck },
   { label: "Certificates", to: "/certificates", icon: BadgeCheck },
 ];
@@ -97,6 +99,7 @@ function Shell() {
           <Route path="/activity" element={<><Heading title="My trading activity" description="Review confirmed bids and offers from your connected wallet." /><Auctions view="activity" account={account} /></>} />
           <Route path="/negotiations" element={<><Heading title="Negotiation workspace" description="Discuss terms with the other wallet in a private trading thread." /><Workspace key="negotiations" view="negotiations" /></>} />
           <Route path="/quality" element={<><Heading title="AI grain quality assessment" description="Upload one wheat kernel for an advisory image assessment." /><QualityUpload /></>} />
+          <Route path="/model-evaluation" element={<><Heading title="Model evaluation" description="See the measured comparison and the limits of the experimental model." /><ModelEvaluation /></>} />
           <Route path="/inspections" element={<><Heading title="Inspector dashboard" description="Request an inspection, review the queue, and record a quality decision." /><Workspace key="inspections" view="inspections" /></>} />
           <Route path="/certificates" element={<><Heading title="Quality certificates" description="Look up the issuer, report hash, and current certificate status." /><Workspace key="verify" view="verify" /></>} />
           <Route path="/certificates/:certificateId" element={<><Heading title="Verify quality certificate" description="Check this certificate against the local registry." /><Workspace key={route.pathname} view="verify" /></>} />

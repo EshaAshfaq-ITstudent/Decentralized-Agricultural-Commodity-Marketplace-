@@ -70,3 +70,147 @@ Interactive extension signing and the OS print dialog need a person with local w
 ## Security decisions
 
 Patch the existing tmp pin to 0.2.7 on the review branch stacked on contracts PR #6. The Hardhat Zod and Prisma CLI deepmerge dependency findings require compatible upstream upgrades. Keep services loopback-only and restrict evidence retrieval. Current-tree credential pattern checks and GitGuardian support the review, but do not establish full secret-history coverage.
+
+## Final delivery references
+
+See [traceability](member-2-traceability.md) and the [ten-minute demo and release order](member-2-final-demo.md). The optional model is enabled with AGROTRUST_CNN_MODEL and accessed with POST /predict?compare=true. The default and the inspection evidence link keep logistic regression. The evaluation route is /model-evaluation. The experimental CNN always requires manual review.
+
+## Contract events and verification record
+
+The auction contracts emit AuctionCreated, BidAccepted, AuctionCancelled and AuctionFinalized. The registry emits InspectorUpdated, CertificateIssued and CertificateRevoked. Use chain ID, registry or auction address, transaction hash and log index to identify chain events. Index cancellation and finalization from confirmed logs, and re-read getAuction to resolve the authoritative current state. The same numeric IDs on another deployment are separate records.
+
+Final delivery PR #28 stacks on #27. Final reruns passed 11 Solidity, 6 Python, 3 backend and 3 frontend tests. Production frontend and Hardhat builds succeeded. Live smoke covered both finalized auction types, participant-only negotiations, evidence and decisions, confirmed issuance, advisory prediction and WebSocket delivery. The browser rendered the same-image comparison, model evaluation, mobile marketplace and certificate QR. Manual MetaMask approval/rejection and OS printing remain unexecuted.
+
+## Tracked folder inventory
+
+Generated files, secret environment files, weights and dataset archives are excluded. These branch inventories distinguish application, contracts and CNN worktrees.
+
+### Application
+
+```text
+.github/workflows/member2-backend.yml
+.github/workflows/quality.yml
+.gitignore
+README.md
+backend/app.mjs
+backend/app.test.mjs
+backend/bid-poll.mjs
+backend/bid-poll.test.mjs
+backend/chain.mjs
+backend/package-lock.json
+backend/package.json
+backend/prisma/migrations/20261203000000_initial/migration.sql
+backend/prisma/migrations/20261203010000_inspection_evidence/migration.sql
+backend/prisma/migrations/migration_lock.toml
+backend/prisma/schema.prisma
+backend/server.mjs
+backend/smoke-evidence.mjs
+backend/smoke.mjs
+docs/development/member-2-auctions.md
+docs/development/member-2-backend.md
+docs/development/member-2-final-demo.md
+docs/development/member-2-handover.md
+docs/development/member-2-local-review.md
+docs/development/member-2-quality.md
+docs/development/member-2-traceability.md
+docs/development/member-2-workspace-sprint.md
+frontend/index.html
+frontend/package-lock.json
+frontend/package.json
+frontend/public/agriculture-demo.json
+frontend/public/model-evaluation/cnn-evaluation.json
+frontend/public/model-evaluation/cnn-training-curves.png
+frontend/public/model-evaluation/holdout-confusion-comparison.png
+frontend/public/model-evaluation/logistic-review-evaluation.json
+frontend/public/wheat-field.jpg
+frontend/scripts/authorize-local.mjs
+frontend/scripts/countdown.test.mjs
+frontend/scripts/deploy-local.mjs
+frontend/scripts/fund-local-wallets.mjs
+frontend/scripts/local-auction.test.mjs
+frontend/scripts/review-auctions.mjs
+frontend/scripts/seed-agriculture.mjs
+frontend/scripts/smoke-local.mjs
+frontend/src/Auctions.tsx
+frontend/src/CertificateCard.tsx
+frontend/src/ConfirmAction.tsx
+frontend/src/ModelEvaluation.tsx
+frontend/src/QualityUpload.tsx
+frontend/src/Workspace.tsx
+frontend/src/chain.ts
+frontend/src/countdown.d.mts
+frontend/src/countdown.mjs
+frontend/src/local-auction.d.mts
+frontend/src/local-auction.mjs
+frontend/src/main.tsx
+frontend/src/session.ts
+frontend/src/style.css
+frontend/src/vite-env.d.ts
+frontend/tsconfig.json
+frontend/vite.config.ts
+ml/grain-quality/README.md
+ml/grain-quality/api.py
+ml/grain-quality/baseline.py
+ml/grain-quality/evaluate_review.py
+ml/grain-quality/experimental_cnn.py
+ml/grain-quality/export_model.py
+ml/grain-quality/image_features.py
+ml/grain-quality/requirements-api.txt
+ml/grain-quality/requirements.txt
+ml/grain-quality/review_policy.py
+ml/grain-quality/test_api.py
+ml/grain-quality/test_review_policy.py
+ml/grain-quality/upload_limit.py
+scripts/Start-AgroTrust.ps1
+```
+
+### Contracts
+
+```text
+.github/workflows/contracts.yml
+.gitignore
+README.md
+contracts/Auction.sol
+contracts/ForwardAuction.sol
+contracts/QualityCertificate.sol
+contracts/ReverseAuction.sol
+docs/contracts.md
+docs/development/member-2.md
+hardhat.config.ts
+package-lock.json
+package.json
+test/Auction.t.sol
+test/QualityCertificate.t.sol
+test/TestBase.sol
+```
+
+### CNN training
+
+```text
+.github/workflows/quality.yml
+.gitignore
+README.md
+docs/development/member-2-quality.md
+frontend/index.html
+frontend/package-lock.json
+frontend/package.json
+frontend/src/QualityUpload.tsx
+frontend/src/main.tsx
+frontend/src/style.css
+frontend/src/vite-env.d.ts
+frontend/tsconfig.json
+frontend/vite.config.ts
+ml/grain-quality/CNN.md
+ml/grain-quality/README.md
+ml/grain-quality/api.py
+ml/grain-quality/baseline.py
+ml/grain-quality/export_model.py
+ml/grain-quality/image_features.py
+ml/grain-quality/requirements-api.txt
+ml/grain-quality/requirements-cnn.txt
+ml/grain-quality/requirements.txt
+ml/grain-quality/test_api.py
+ml/grain-quality/train_cnn.py
+```
+
+Cross-stack merge check: a simulated merge of the app delivery and the Hardhat patch found an add/add conflict in the root .gitignore. Preserve the union of both sets of exclusions at the first cross-stack conflict and rerun the ignored credential and artifact checks. The simulated merge with the CNN training branch was clean. No merge was applied.

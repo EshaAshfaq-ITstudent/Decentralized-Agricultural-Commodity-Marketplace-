@@ -4,6 +4,8 @@ param(
     [switch]$OpenBrowser,
     [switch]$DeployMissing,
     [switch]$IsolatedDemo,
+    [ValidatePattern("^[a-z][a-z0-9]{0,20}$")]
+    [string]$DemoProfile = "dec04",
     [string]$PostgreSqlBin = 'C:\Program Files\PostgreSQL\18\bin'
 )
 
@@ -19,8 +21,8 @@ $rpcUrl = 'http://127.0.0.1:8545'
 $uiUrl = 'http://127.0.0.1:5174'
 $apiUrl = 'http://127.0.0.1:3001'
 $mlUrl = 'http://127.0.0.1:8000'
-$demoFile = Join-Path $app 'frontend/public/local-deployment-demo.json'
-$deploymentName = if ($IsolatedDemo) { 'local-deployment-demo.json' } else { 'local-deployment.json' }
+$demoName = if ($DemoProfile -eq 'dec04') { 'local-deployment-demo.json' } else { "local-deployment-demo-$DemoProfile.json" }
+$deploymentName = if ($IsolatedDemo) { $demoName } else { 'local-deployment.json' }
 $configFile = Join-Path $app ('frontend/public/' + $deploymentName)
 
 
@@ -74,10 +76,12 @@ function Matches-RecordedBlock {
 }
 
 $chainId = Rpc 'eth_chainId'
-if (!$IsolatedDemo -and $chainId -and (Test-Path -LiteralPath $demoFile)) {
-    $demo = Get-Content -Raw -LiteralPath $demoFile | ConvertFrom-Json
-    if (Matches-RecordedBlock $demo.contracts.ForwardAuction) {
-        throw 'The isolated demo is running on these ports. Use -IsolatedDemo for the active chain.'
+if (!$IsolatedDemo -and $chainId) {
+    foreach ($manifest in Get-ChildItem -LiteralPath (Join-Path $app 'frontend/public') -Filter 'local-deployment-demo*.json' -File) {
+        $demo = Get-Content -Raw -LiteralPath $manifest.FullName | ConvertFrom-Json
+        if (Matches-RecordedBlock $demo.contracts.ForwardAuction) {
+            throw 'An isolated demo is running on these ports. Use -IsolatedDemo with the active profile.'
+        }
     }
 }
 if ($IsolatedDemo -and !$CheckOnly -and !(Test-Path -LiteralPath $configFile)) {
@@ -134,11 +138,14 @@ Ensure-Service 'FastAPI' 8000 { Http-Ready "$mlUrl/health" '"status":"ready"' } 
     if (!(Test-Path -LiteralPath (Join-Path $pythonPackages 'fastapi'))) { throw 'Local FastAPI libraries missing. Install the documented requirements first.' }
     $previous = $env:PYTHONPATH
     $previousModel = $env:AGROTRUST_MODEL
+    $previousCnn = $env:AGROTRUST_CNN_MODEL
     try {
         $env:PYTHONPATH = $pythonPackages
         $env:AGROTRUST_MODEL = Join-Path $quality ".artifacts/quality-model.npz"
+        $checkpoint = Join-Path $workspace 'agrotrust-cnn/.artifacts/cnn/cnn.pt'
+        if (!$env:AGROTRUST_CNN_MODEL -and (Test-Path -LiteralPath $checkpoint)) { $env:AGROTRUST_CNN_MODEL = $checkpoint }
         Start-Process -FilePath (Get-Command python.exe).Source -WorkingDirectory $app -ArgumentList '-m uvicorn api:app --app-dir ml/grain-quality --host 127.0.0.1 --port 8000' -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'review-fastapi.log') -RedirectStandardError (Join-Path $runtime 'review-fastapi-error.log')
-    } finally { $env:PYTHONPATH = $previous; $env:AGROTRUST_MODEL = $previousModel }
+    } finally { $env:PYTHONPATH = $previous; $env:AGROTRUST_MODEL = $previousModel; $env:AGROTRUST_CNN_MODEL = $previousCnn }
 }
 
 Ensure-Service 'Backend' 3001 { Http-Ready "$apiUrl/health" '"status":"online"' } {
@@ -157,7 +164,7 @@ Ensure-Service 'Backend' 3001 { Http-Ready "$apiUrl/health" '"status":"online"' 
             $uri = [UriBuilder]::new($line.Substring($prefix.Length).Trim().Trim('"').Trim("'"))
             if ($uri.Host -ne '127.0.0.1' -or $uri.Port -ne 55433) { throw 'Isolated demo requires the local development PostgreSQL instance.' }
             $query = $uri.Query.TrimStart('?').Split('&') | Where-Object { $_ -and $_ -notmatch '(?i)^schema=' }
-            $uri.Query = (@($query) + 'schema=member2_demo_dec04') -join '&'
+            $uri.Query = (@($query) + "schema=member2_demo_$DemoProfile") -join '&'
             $env:DATABASE_URL = $uri.Uri.AbsoluteUri
             Push-Location $backend
             try {
