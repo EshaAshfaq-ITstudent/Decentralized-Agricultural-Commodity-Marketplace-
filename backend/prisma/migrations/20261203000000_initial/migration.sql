@@ -58,4 +58,3 @@ CREATE INDEX "Message_negotiationId_createdAt_idx" ON "Message"("negotiationId",
 
 -- AddForeignKey
 ALTER TABLE "Message" ADD CONSTRAINT "Message_negotiationId_fkey" FOREIGN KEY ("negotiationId") REFERENCES "Negotiation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
