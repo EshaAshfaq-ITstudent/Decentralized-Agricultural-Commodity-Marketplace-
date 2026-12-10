@@ -10,3 +10,4 @@ cache/
 .venv/
 frontend/public/local-deployment.json
 frontend/public/local-deployment-demo*.json
+coverage/

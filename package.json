@@ -1,0 +1,19 @@
+{
+  "name": "agrotrust-contracts",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "hardhat build",
+    "test": "hardhat test"
+  },
+  "devDependencies": {
+    "hardhat": "3.24.0",
+    "solc": "0.8.28"
+  },
+  "overrides": {
+    "tmp": "0.2.7"
+  }
+}
