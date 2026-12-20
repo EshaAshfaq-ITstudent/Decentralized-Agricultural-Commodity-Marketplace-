@@ -54,3 +54,115 @@ model Message {
 
   @@index([negotiationId, createdAt])
 }
+
+// ---- Member 4: warehouse inventory, shipments and custody ---------------------------------
+
+enum MovementKind {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+enum ShipmentStatus {
+  ASSIGNED
+  COLLECTED
+  IN_TRANSIT
+  DELIVERED
+  ACCEPTED
+  DISPUTED
+}
+
+model InventoryLot {
+  id         String              @id @default(uuid())
+  lotRef     String              @unique
+  commodity  String
+  location   String
+  depositor  String
+  quantityKg Int
+  availableKg Int
+  receiptId  String?
+  receiptTx  String?             @unique
+  createdBy  String
+  createdAt  DateTime            @default(now())
+  movements  InventoryMovement[]
+
+  @@index([depositor, createdAt])
+}
+
+model InventoryMovement {
+  id         String       @id @default(uuid())
+  lotId      String
+  lot        InventoryLot @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  kind       MovementKind
+  quantityKg Int
+  actor      String
+  note       String?
+  idempotencyKey String? @unique
+  createdAt  DateTime     @default(now())
+
+  @@index([lotId, createdAt])
+}
+
+model Shipment {
+  id              String           @id @default(uuid())
+  chainShipmentId String
+  orderRef        String           @unique
+  lotRef          String
+  receiptId       String
+  buyer           String
+  carrier         String
+  custodian       String?
+  pendingCustodian String?
+  status          ShipmentStatus   @default(ASSIGNED)
+  proofHash       String?
+  createdTx       String           @unique
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  events          CustodyEvent[]
+  evidence        ShipmentEvidence[]
+
+  @@index([lotRef])
+  @@index([buyer])
+  @@index([carrier])
+}
+
+model CustodyEvent {
+  id              String   @id @default(uuid())
+  shipmentId      String
+  shipment        Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  kind            String
+  detail          String?
+  actor           String
+  counterparty    String?
+  ref             String?
+  transactionHash String
+  logIndex        Int
+  createdAt       DateTime @default(now())
+
+  @@unique([transactionHash, logIndex])
+  @@index([shipmentId, createdAt])
+}
+
+model ShipmentEvidence {
+  id         String   @id @default(uuid())
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  hash       String
+  mime       String
+  bytes      Bytes
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  @@unique([shipmentId, hash])
+}
+
+model AuditLog {
+  id              String   @id @default(uuid())
+  actor           String
+  action          String
+  entity          String
+  entityId        String
+  transactionHash String?
+  createdAt       DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+}

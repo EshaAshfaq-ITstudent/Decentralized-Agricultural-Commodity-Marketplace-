@@ -2,7 +2,7 @@ import { Contract, JsonRpcProvider, ZeroAddress } from "ethers";
 import { createBidPoll } from "./bid-poll.mjs";
 
 export async function connectChain(config) {
-  const rpc = new JsonRpcProvider("http://127.0.0.1:8545");
+  const rpc = new JsonRpcProvider(process.env.AGROTRUST_RPC_URL ?? "http://127.0.0.1:8545");
   if (config.chainId !== 31337 || (await rpc.getNetwork()).chainId !== 31337n) {
     throw new Error("Expected local Hardhat chain 31337");
   }
