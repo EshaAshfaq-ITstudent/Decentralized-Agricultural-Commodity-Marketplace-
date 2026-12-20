@@ -11,3 +11,5 @@ cache/
 frontend/public/local-deployment.json
 frontend/public/local-deployment-demo*.json
 coverage/
+frontend/public/local-supplychain.json
+frontend/public/local-supplychain-demo*.json

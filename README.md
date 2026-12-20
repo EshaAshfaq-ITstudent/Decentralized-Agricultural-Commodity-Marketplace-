@@ -21,6 +21,8 @@ Member 2's trading and quality demo, auction contracts, quality baseline, and ap
 - [Grain quality baseline](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/7)
 - [Trading and quality handover](docs/development/member-2-handover.md)
 - [Team MetaMask setup and Inspector verification](docs/development/member-2-metamask-setup.md)
+- [Warehouse, supply chain, delivery ML and deployment (Member 4)](docs/development/member-4.md)
+- [Delivery delay model card](ml/delivery-delay/MODEL_CARD.md)
 
 ## Team workflow
 
