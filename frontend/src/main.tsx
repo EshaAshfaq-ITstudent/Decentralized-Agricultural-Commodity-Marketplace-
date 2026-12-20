@@ -5,14 +5,20 @@ import { Brand, Landing } from "./Landing";
 import { lazy, Suspense, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
-import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, Wallet, X } from "lucide-react";
+import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, QrCode, Truck, Wallet, Warehouse as WarehouseIcon, X } from "lucide-react";
+import { useOwnWallet } from "./agroWallet";
 import { signer, wallet } from "./chain";
 import "./style.css";
+import "./supply-fx.css";
 
 const Auctions = lazy(() => import("./Auctions").then((module) => ({ default: module.Auctions })));
 const Workspace = lazy(() => import("./Workspace").then((module) => ({ default: module.Workspace })));
 const QualityUpload = lazy(() => import("./QualityUpload").then((module) => ({ default: module.QualityUpload })));
 const ModelEvaluation = lazy(() => import("./ModelEvaluation").then((module) => ({ default: module.ModelEvaluation })));
+const WarehousePage = lazy(() => import("./Warehouse").then((module) => ({ default: module.Warehouse })));
+const ShipmentsPage = lazy(() => import("./Shipments").then((module) => ({ default: module.Shipments })));
+const PassportPage = lazy(() => import("./Passport").then((module) => ({ default: module.Passport })));
+const WalletRoute = lazy(() => import("./SupplyUI").then((module) => ({ default: module.WalletPage })));
 
 const navigation = [
   { label: "Overview", to: "/overview", icon: ChartNoAxesCombined },
@@ -25,7 +31,13 @@ const navigation = [
   { label: "Model evaluation", to: "/model-evaluation", icon: ChartNoAxesCombined },
   { label: "Inspector queue", to: "/inspections", icon: ClipboardCheck },
   { label: "Certificates", to: "/certificates", icon: BadgeCheck },
+  { label: "Warehouse", to: "/warehouse", icon: WarehouseIcon },
+  { label: "Shipments", to: "/shipments", icon: Truck },
+  { label: "QR passport", to: "/passport", icon: QrCode },
+  { label: "My wallet", to: "/wallet", icon: Wallet },
 ];
+const groups: Record<number, string> = { 0: "Workspace", 6: "Quality intelligence", 10: "Supply chain" };
+const ownWalletRoutes = ["/warehouse", "/shipments", "/passport", "/wallet"];
 
 const legacy: Record<string, string> = { "#auctions": "/auctions", "#quality": "/quality", "#inspections": "/inspections" };
 if (location.pathname === "/" && legacy[location.hash]) history.replaceState(null, "", legacy[location.hash]);
@@ -44,7 +56,7 @@ function Shell() {
   const route = useLocation();
   const [menu, setMenu] = useState(false);
   const [compact, setCompact] = useState(() => localStorage.getItem("agrotrust-sidebar") === "compact");
-  const [theme, setTheme] = useState(() => localStorage.getItem("agrotrust-theme") ?? "system");
+  const [theme, setTheme] = useState(() => localStorage.getItem("agrotrust-theme") ?? "dark");
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: dark)");
     const update = () => { document.documentElement.dataset.theme = theme === "system" ? (query.matches ? "dark" : "light") : theme; };
@@ -54,6 +66,7 @@ function Shell() {
     return () => query.removeEventListener("change", update);
   }, [theme]);
 
+  const ownWallet = useOwnWallet();
   const [account, setAccount] = useState("");
   const [network, setNetwork] = useState("");
   const [walletNotice, setWalletNotice] = useState("");
@@ -86,7 +99,8 @@ function Shell() {
     finally { setConnecting(false); }
   }
   const crumb = navigation.find((item) => item.to === route.pathname)?.label
-    ?? (route.pathname.startsWith("/reverse/") ? "Reverse auction" : route.pathname.startsWith("/auctions/") ? "Forward auction" : "Certificate verification");
+    ?? (route.pathname.startsWith("/reverse/") ? "Reverse auction" : route.pathname.startsWith("/auctions/") ? "Forward auction" : route.pathname.startsWith("/passport") ? "Commodity passport" : "Certificate verification");
+  const ownRoute = ownWalletRoutes.some((prefix) => route.pathname.startsWith(prefix));
 
   if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
   return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
@@ -96,7 +110,7 @@ function Shell() {
       <NavLink to="/" className="brand" aria-label="AgroTrust landing page"><Brand compact={compact} /></NavLink>
       <nav aria-label="Workspace navigation">
         {navigation.map(({ label, to, icon: Icon }, index) => <div key={to}>
-          {(index === 0 || index === 6) && <p className="nav-group">{index === 0 ? "Workspace" : "Quality intelligence"}</p>}
+          {groups[index] && <p className="nav-group">{groups[index]}</p>}
           <NavLink to={to} end={to === "/overview"} title={label} aria-label={label}><Icon size={18} aria-hidden="true" /><span>{label}</span></NavLink>
         </div>)}
       </nav>
@@ -109,11 +123,11 @@ function Shell() {
     <div className="workspace-shell">
       <header className="topbar">
         <div className="breadcrumbs"><button className="menu-toggle secondary" aria-controls="workspace-navigation" aria-expanded={menu} aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={19} /> : <Menu size={19} />}</button><span className="breadcrumb-root">Workspace</span><ChevronRight className="breadcrumb-root" size={14} /><strong>{crumb}</strong></div>
-        <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><button className="wallet-button" disabled={connecting} onClick={() => void connect()}><img src="/brand/metamask.svg" alt="" width="20" height="20" />{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect MetaMask"}</button></div>
+        <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{ownRoute ? <NavLink className="wallet-button" to="/wallet"><Wallet size={18} aria-hidden="true" />{ownWallet.address ? ownWallet.address.slice(0, 6) + "..." + ownWallet.address.slice(-4) + (ownWallet.unlocked ? "" : " (locked)") : "AgroTrust wallet"}</NavLink> : <><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><button className="wallet-button" disabled={connecting} onClick={() => void connect()}><img src="/brand/metamask.svg" alt="" width="20" height="20" />{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect MetaMask"}</button></>}</div>
       </header>
       {walletNotice && <div className="toast" role="alert"><span>{walletNotice}</span><button aria-label="Dismiss wallet message" onClick={() => setWalletNotice("")}><X size={17} /></button></div>}
       <main id="main-content" className="main-content">
-        <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading view" />}><Routes>
+        <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading view" />}><div key={route.pathname} className="route-view"><Routes>
           <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
             <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
             <Auctions view="overview" account={account} /></>} />
@@ -129,8 +143,13 @@ function Shell() {
           <Route path="/inspections" element={<><Heading title="Inspector dashboard" description="Request an inspection, review the queue, and record a quality decision." /><Workspace key="inspections" view="inspections" /></>} />
           <Route path="/certificates" element={<><Heading title="Quality certificates" description="Look up the issuer, report hash, and current certificate status." /><Workspace key="verify" view="verify" /></>} />
           <Route path="/certificates/:certificateId" element={<><Heading title="Verify quality certificate" description="Check this certificate against the local registry." /><Workspace key={route.pathname} view="verify" /></>} />
+          <Route path="/warehouse" element={<><Heading title="Warehouse" description="Register stock, issue tokenized receipts and reconcile deposits and withdrawals." /><WarehousePage /></>} />
+          <Route path="/shipments" element={<><Heading title="Shipments" description="Track custody checkpoints, verify proof of delivery and estimate delay risk." /><ShipmentsPage /></>} />
+          <Route path="/passport" element={<><Heading title="QR commodity passport" description="Verify a batch's certificate, receipt and custody history without signing in." /><PassportPage /></>} />
+          <Route path="/passport/:lotRef" element={<><Heading title="QR commodity passport" description="Public verification of the recorded history of one batch." /><PassportPage /></>} />
+          <Route path="/wallet" element={<><Heading title="Wallet" description="Create, unlock and manage your built-in AgroTrust wallet." /><WalletRoute /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes></Suspense>
+        </Routes></div></Suspense>
       </main>
     </div>
   </div>;

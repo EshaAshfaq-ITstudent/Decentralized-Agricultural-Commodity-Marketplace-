@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Wheat } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, QrCode, Truck, Wallet, Warehouse, Wheat } from "lucide-react";
 import { rpc } from "./chain";
 import mark from "./harvest-mark.svg";
 import "./landing.css";
+import "./landing-fx.css";
 
 const crops = [
   { name: "Wheat", note: "Bread wheat", photo: "wheat", route: "/auctions" },
@@ -77,7 +78,7 @@ function Journey() {
     <div className="reel-pin">
       <div className="reel-header"><div><p className="field-kicker">The journey</p><h2>Follow the lot.</h2></div>
         <div className="reel-controls"><button type="button" aria-label="Previous scene" onClick={() => go(active - 1)}><ArrowLeft size={20} /></button>
-          <span>0{active + 1} / 0{count}</span><button type="button" aria-label="Next scene" onClick={() => go(active + 1)}><ArrowRight size={20} /></button>
+          <span>0{active + 1} / 0{count}</span><i className="reel-progress" key={active} aria-hidden="true" /><button type="button" aria-label="Next scene" onClick={() => go(active + 1)}><ArrowRight size={20} /></button>
           </div>
       </div>
       <div className="reel-track" ref={track} onScroll={(event) => {
@@ -97,6 +98,43 @@ function Journey() {
     </div>
   </section>;
 }
+const marquee = ["Forward auctions", "Reverse auctions", "Grain quality assessment", "Quality certificates", "Warehouse receipts", "Shipment custody", "QR commodity passport", "Built-in wallet"];
+const chainSteps = [
+  { icon: Warehouse, title: "Warehouse", text: "Register stock and issue a tokenized receipt backed by a valid certificate.", to: "/warehouse" },
+  { icon: Truck, title: "Shipments", text: "Follow custody hand-overs and checkpoints, then verify proof of delivery.", to: "/shipments" },
+  { icon: QrCode, title: "QR passport", text: "Anyone can scan a lot and verify its certificate, receipt and custody trail.", to: "/passport" },
+  { icon: Wallet, title: "My wallet", text: "A self-custody wallet built in. Every action is confirmed before it is signed.", to: "/wallet" },
+];
+const stats = [
+  { to: crops.length, label: "Commodities" }, { to: 2, label: "Auction directions" }, { to: 5, label: "Shipment stages tracked" }, { to: 3, label: "Checks on every passport" },
+];
+
+/** Number that counts up once when it scrolls into view. */
+function CountStat({ to, label }: { to: number; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setShown(to); return; }
+    let frame = 0;
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      io.disconnect();
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - start) / 1400);
+        setShown(Math.round(to * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }, { threshold: .5 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(frame); };
+  }, [to]);
+  return <div className="fx-stat" ref={box}><strong>{shown}</strong><span>{label}</span></div>;
+}
+
 export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: string) => void }) {
   const hero = useRef<HTMLElement>(null);
   const [demo, setDemo] = useState(0);
@@ -149,9 +187,48 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
     };
   }, []);
 
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>(".field-landing");
+    if (!root) return;
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      root.style.setProperty("--fx-p", String(max > 0 ? Math.min(1, scrollY / max) : 0));
+      root.toggleAttribute("data-scrolled", scrollY > 24);
+    };
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return () => removeEventListener("scroll", onScroll);
+    const io = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (entry.isIntersecting) { entry.target.setAttribute("data-rv", "in"); io.unobserve(entry.target); }
+    }), { threshold: .12, rootMargin: "0px 0px -8% 0px" });
+    root.querySelectorAll<HTMLElement>(".field-heading, .field-crop, .fx-stat, .fx-step, .fx-reveal, .field-demo-controls, .footer-call, .footer-links nav, .footer-signature").forEach((node) => {
+      node.style.setProperty("--d", (Array.prototype.indexOf.call(node.parentElement?.children ?? [], node) * 110) + "ms");
+      node.setAttribute("data-rv", "out");
+      io.observe(node);
+    });
+    const tilt = (event: PointerEvent) => {
+      const card = (event.target as HTMLElement | null)?.closest<HTMLElement>(".field-crop, .fx-step");
+      if (!card || event.pointerType !== "mouse") return;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty("--rx", ((event.clientY - box.top) / box.height - .5) * -9 + "deg");
+      card.style.setProperty("--ry", ((event.clientX - box.left) / box.width - .5) * 11 + "deg");
+      card.style.setProperty("--gx", event.clientX - box.left + "px");
+      card.style.setProperty("--gy", event.clientY - box.top + "px");
+    };
+    const untilt = (event: PointerEvent) => {
+      const card = (event.target as HTMLElement | null)?.closest<HTMLElement>(".field-crop, .fx-step");
+      card?.style.setProperty("--rx", "0deg"); card?.style.setProperty("--ry", "0deg");
+    };
+    root.addEventListener("pointermove", tilt);
+    root.addEventListener("pointerout", untilt);
+    return () => { io.disconnect(); removeEventListener("scroll", onScroll); root.removeEventListener("pointermove", tilt); root.removeEventListener("pointerout", untilt); };
+  }, []);
+
   return <div className="field-landing" id="page-top">
+    <div className="fx-progress" aria-hidden="true" />
     <main id="main-content">
       <section className="field-hero" ref={hero} aria-labelledby="landing-title">
+        <div className="fx-dust" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
         <div className="hero-landscape"><img src={photo("daylight")} alt="" fetchPriority="high" /></div>
         <div className="hero-mid" aria-hidden="true"><img src={photo("stalks")} alt="" /></div>
         <div className="hero-lens" aria-hidden="true"><img src={photo("daylight")} alt="" /></div>
@@ -163,7 +240,7 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
         </header>
         <div className="hero-panel hero-ui" id="about">
           <p className="field-kicker"><Wheat size={16} /> The Harvest Exchange</p>
-          <h1 id="landing-title">From soil<br />to settlement.</h1>
+          <h1 id="landing-title"><span className="fx-line"><span>From soil</span></span><br /><span className="fx-line"><span>to settlement.</span></span></h1>
           <p className="hero-description">Trade agricultural commodities with visible bids, traceable lots, and grain quality you can verify.</p>
           <Link className="field-button hero-magnetic" viewTransition to="/auctions">Explore the Exchange <ArrowUpRight size={19} /></Link>
         </div>
@@ -176,7 +253,14 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
           <img src={photo(crop.photo)} alt="" loading="lazy" /><div><small>{crop.note}</small><strong>{crop.name}</strong><ArrowUpRight aria-hidden="true" /></div>
         </Link>)}</div>
       </section>
+      <div className="fx-marquee" aria-hidden="true"><div>{[0, 1].map((n) => <ul key={n}>{marquee.map((item) => <li key={item}>{item}</li>)}</ul>)}</div></div>
+      <section className="field-section fx-stats" aria-label="AgroTrust at a glance">{stats.map((item) => <CountStat key={item.label} {...item} />)}</section>
       <Journey />
+      <section className="field-section fx-chain" id="supply-chain">
+        <div className="field-heading"><p className="field-kicker">The supply chain</p><h2>From warehouse to passport.</h2></div>
+        <div className="fx-steps">{chainSteps.map((step, index) => <Link className="fx-step" to={step.to} key={step.title}>
+          <span className="fx-step-icon"><step.icon size={24} aria-hidden="true" /></span><small>Step 0{index + 1}</small><h3>{step.title}</h3><p>{step.text}</p><span className="fx-step-go">Open <ArrowUpRight size={16} aria-hidden="true" /></span></Link>)}</div>
+      </section>
       <section className="field-tech" id="technology" ref={technology}>
         <div className="field-section">
           <div className="field-heading"><p className="field-kicker">The technology</p><h2>See the evidence.</h2></div>
