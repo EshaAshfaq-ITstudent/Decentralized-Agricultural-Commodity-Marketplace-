@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import express from "express";
 import { getAddress, isHexString, verifyMessage } from "ethers";
+import { registerSupplyRoutes } from "./supply-routes.mjs";
 
 const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImage = 5 * 1024 * 1024;
@@ -21,7 +22,7 @@ function digest(value) {
   return value.toLowerCase();
 }
 
-export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", request = fetch }) {
+export function createApp({ db, chain, supply, modelUrl = "http://127.0.0.1:8000", deliveryUrl, request = fetch }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "16kb" }));
@@ -222,6 +223,9 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
       data: { negotiationId: req.params.id, author: req.wallet, text },
     }));
   });
+
+  // Member 4: warehouse inventory, shipments, custody, proof of delivery and the public QR passport.
+  if (supply) registerSupplyRoutes(app, { db, chain, supply, authenticate, fail, request, deliveryUrl });
 
   app.use((error, _req, res, _next) => {
     if (error.code === "P2002") return res.status(409).json({ error: "Transaction already recorded" });

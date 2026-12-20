@@ -4,6 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { WebSocketServer } from "ws";
 import { createApp } from "./app.mjs";
 import { connectChain } from "./chain.mjs";
+import { connectSupplyChain } from "./supply-chain.mjs";
 
 const configFile = process.env.AGROTRUST_DEPLOYMENT
   ?? new URL("../frontend/public/local-deployment.json", import.meta.url);
@@ -11,7 +12,12 @@ const config = JSON.parse(await readFile(configFile, "utf8"));
 const db = new PrismaClient();
 await db.$connect();
 const chain = await connectChain(config);
-const server = createServer(createApp({ db, chain }));
+// Member 4 contracts are optional: the original trading and quality API keeps working without them.
+const supplyFile = process.env.AGROTRUST_SUPPLYCHAIN ?? new URL("../frontend/public/local-supplychain.json", import.meta.url);
+let supply;
+try { supply = await connectSupplyChain(JSON.parse(await readFile(supplyFile, "utf8"))); }
+catch (error) { console.warn("Supply chain routes disabled:", error.code === "ENOENT" ? "no local-supplychain.json (run deploy-supplychain.mjs)" : error.message); }
+const server = createServer(createApp({ db, chain, supply, modelUrl: process.env.AGROTRUST_MODEL_URL, deliveryUrl: process.env.AGROTRUST_DELIVERY_URL }));
 const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 server.on("upgrade", (request, socket, head) => {
   if (request.url !== "/bids" || request.headers.origin !== (process.env.AGROTRUST_UI_ORIGIN ?? "http://127.0.0.1:5173")
