@@ -1,5 +1,6 @@
 import { Contract, JsonRpcProvider, ZeroAddress } from "ethers";
 import { createBidPoll } from "./bid-poll.mjs";
+import { connectEscrow } from "./escrow-chain.mjs";
 
 export async function connectChain(config) {
   const rpc = new JsonRpcProvider(process.env.AGROTRUST_RPC_URL ?? "http://127.0.0.1:8545");
@@ -23,6 +24,7 @@ export async function connectChain(config) {
   }
 
   return {
+    escrow: connectEscrow(config, rpc),
     isInspector: (wallet) => contract.inspectors(wallet),
     certificate,
     async certificateFromTransaction(hash) {

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Contract, hashMessage, isHexString } from "ethers";
 import { deadlineFromLatest } from "./local-auction.mjs";
 import { deployments, signer, submitTransaction, wallet } from "./chain";
+import { useWalletSelection } from "./wallets";
 
 type Inspection = { id: string; lotRef: string; status: string; requester: string; inspector?: string;
   reportHash?: string; certificateId?: string; remarks?: string; evidenceMime?: string;
@@ -32,13 +33,14 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
   const activeThread = threads.find((entry) => entry.id === threadId);
 
 
+  const { id: walletId } = useWalletSelection();
   useEffect(() => {
     const provider = wallet();
     const reset = () => { saveSession(); setSaved(undefined); setInspections([]); setThreads([]); setMessages([]); setThreadId(""); };
     provider?.on?.("accountsChanged", reset);
     provider?.on?.("chainChanged", reset);
     return () => { provider?.removeListener?.("accountsChanged", reset); provider?.removeListener?.("chainChanged", reset); };
-  }, []);
+  }, [walletId]);
 
   useEffect(() => {
     if (!saved) return;
@@ -125,7 +127,7 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
           const current = { token, account: walletAddress, expiresAt: Date.now() + expiresIn * 1000 };
           saveSession(current);
           setSaved(current);
-        })}>Sign in with MetaMask</button>}
+        })}>Sign in with your wallet</button>}
     </div>}
     {tab === "inspections" && session && <>
       <div className="flex flex-wrap gap-3">

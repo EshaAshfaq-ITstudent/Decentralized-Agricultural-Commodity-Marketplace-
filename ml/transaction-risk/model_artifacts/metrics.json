@@ -1,0 +1,19 @@
+{
+  "model_version": "tx-risk-iforest-1.0.0",
+  "data": "SYNTHETIC with injected anomalies - simulated results, not real-world fraud accuracy",
+  "n_train_normal": 2400,
+  "n_val": 630,
+  "n_test": 1050,
+  "threshold_tuned_on": "validation split",
+  "isolation_forest": {
+    "precision": 0.5385,
+    "recall": 0.56,
+    "f1": 0.549,
+    "roc_auc": 0.9703
+  },
+  "baseline_zscore_rule": {
+    "precision": 0.5155,
+    "recall": 1.0,
+    "f1": 0.6803
+  }
+}

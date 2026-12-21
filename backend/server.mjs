@@ -17,7 +17,7 @@ const supplyFile = process.env.AGROTRUST_SUPPLYCHAIN ?? new URL("../frontend/pub
 let supply;
 try { supply = await connectSupplyChain(JSON.parse(await readFile(supplyFile, "utf8"))); }
 catch (error) { console.warn("Supply chain routes disabled:", error.code === "ENOENT" ? "no local-supplychain.json (run deploy-supplychain.mjs)" : error.message); }
-const server = createServer(createApp({ db, chain, supply, modelUrl: process.env.AGROTRUST_MODEL_URL, deliveryUrl: process.env.AGROTRUST_DELIVERY_URL }));
+const server = createServer(createApp({ db, chain, supply, modelUrl: process.env.AGROTRUST_MODEL_URL, riskUrl: process.env.AGROTRUST_RISK_URL, deliveryUrl: process.env.AGROTRUST_DELIVERY_URL }));
 const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 server.on("upgrade", (request, socket, head) => {
   if (request.url !== "/bids" || request.headers.origin !== (process.env.AGROTRUST_UI_ORIGIN ?? "http://127.0.0.1:5173")

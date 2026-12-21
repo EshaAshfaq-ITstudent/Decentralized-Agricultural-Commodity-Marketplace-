@@ -26,6 +26,22 @@ for (const name of ["ForwardAuction", "ReverseAuction", "QualityCertificate"]) {
   const receipt = await contract.deploymentTransaction().wait();
   deployment.contracts[name] = { address: await contract.getAddress(), abi, block: receipt.blockNumber, blockHash: receipt.blockHash };
 }
+
+// Member 3: Escrow (native test ETH) and DisputeResolution, wired to the auctions deployed above.
+async function deploy(name, ...args) {
+  const { abi, bytecode } = JSON.parse(await readFile(resolve(checkout, "artifacts", "contracts", name + ".sol", name + ".json"), "utf8"));
+  const contract = await new ContractFactory(abi, bytecode, signer).deploy(...args);
+  await contract.waitForDeployment();
+  const receipt = await contract.deploymentTransaction().wait();
+  deployment.contracts[name] = { address: await contract.getAddress(), abi, block: receipt.blockNumber, blockHash: receipt.blockHash };
+  return contract;
+}
+const adminAddress = await signer.getAddress();
+const escrow = await deploy("Escrow", adminAddress);
+const disputes = await deploy("DisputeResolution", await escrow.getAddress(), adminAddress);
+await (await escrow.setAuctionSource(deployment.contracts.ForwardAuction.address, 1)).wait();
+await (await escrow.setAuctionSource(deployment.contracts.ReverseAuction.address, 2)).wait();
+await (await escrow.setDisputeResolver(await disputes.getAddress())).wait();
 await mkdir(new URL("../public/", import.meta.url), { recursive: true });
 await writeFile(output, JSON.stringify(deployment, null, 2), { flag: "wx" });
 console.log("Local deployment written for the browser on chain 31337.");
