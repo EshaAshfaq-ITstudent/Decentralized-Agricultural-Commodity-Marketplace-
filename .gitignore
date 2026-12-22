@@ -11,5 +11,8 @@ cache/
 frontend/public/local-deployment.json
 frontend/public/local-deployment-demo*.json
 coverage/
+ml/price/models/*.joblib
 frontend/public/local-supplychain.json
 frontend/public/local-supplychain-demo*.json
+frontend/public/local-marketplace.json
+frontend/public/local-marketplace-demo*.json
