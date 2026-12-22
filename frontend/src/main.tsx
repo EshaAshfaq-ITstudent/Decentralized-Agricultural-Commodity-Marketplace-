@@ -19,9 +19,15 @@ const WarehousePage = lazy(() => import("./Warehouse").then((module) => ({ defau
 const ShipmentsPage = lazy(() => import("./Shipments").then((module) => ({ default: module.Shipments })));
 const PassportPage = lazy(() => import("./Passport").then((module) => ({ default: module.Passport })));
 const WalletRoute = lazy(() => import("./SupplyUI").then((module) => ({ default: module.WalletPage })));
+const DirectMarketPage = lazy(() => import("./DirectMarket").then((module) => ({ default: module.DirectMarket })));
+const PriceBoardPage = lazy(() => import("./PriceBoard").then((module) => ({ default: module.PriceBoard })));
 
 const navigation = [
   { label: "Overview", to: "/overview", icon: ChartNoAxesCombined },
+  { label: "Direct marketplace", to: "/market", icon: Leaf },
+  { label: "My lots", to: "/my-lots", icon: PackageSearch },
+  { label: "Price outlook", to: "/prices", icon: ChartNoAxesCombined },
+  { label: "Participant roles", to: "/roles", icon: BadgeCheck },
   { label: "Marketplace", to: "/auctions", icon: Gavel },
   { label: "Live auctions", to: "/live", icon: Activity },
   { label: "Reverse auctions", to: "/reverse", icon: PackageSearch },
@@ -36,8 +42,8 @@ const navigation = [
   { label: "QR passport", to: "/passport", icon: QrCode },
   { label: "My wallet", to: "/wallet", icon: Wallet },
 ];
-const groups: Record<number, string> = { 0: "Workspace", 6: "Quality intelligence", 10: "Supply chain" };
-const ownWalletRoutes = ["/warehouse", "/shipments", "/passport", "/wallet"];
+const groups: Record<number, string> = { 0: "Workspace", 1: "Marketplace & participants", 5: "Auction house", 10: "Quality intelligence", 14: "Supply chain" };
+const ownWalletRoutes = ["/market", "/my-lots", "/roles", "/warehouse", "/shipments", "/passport", "/wallet"];
 
 const legacy: Record<string, string> = { "#auctions": "/auctions", "#quality": "/quality", "#inspections": "/inspections" };
 if (location.pathname === "/" && legacy[location.hash]) history.replaceState(null, "", legacy[location.hash]);
@@ -129,8 +135,12 @@ function Shell() {
       <main id="main-content" className="main-content">
         <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading view" />}><div key={route.pathname} className="route-view"><Routes>
           <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
-            <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
+            <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/market">Direct lots</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
             <Auctions view="overview" account={account} /></>} />
+          <Route path="/market" element={<><Heading title="Direct marketplace" description="Browse inspector-verified whole lots and reserve at a fixed price on chain." /><DirectMarketPage initialTab="catalogue" /></>} />
+          <Route path="/my-lots" element={<><Heading title="My lots" description="Register a lot on chain, follow inspection and list it for direct sale." /><DirectMarketPage initialTab="lots" /></>} />
+          <Route path="/prices" element={<><Heading title="Price outlook" description="Explore recorded price history and a clearly labelled decision-support forecast." /><PriceBoardPage /></>} />
+          <Route path="/roles" element={<><Heading title="Participant roles" description="Check on-chain participant roles and, as registry admin, grant or revoke them." /><DirectMarketPage initialTab="roles" /></>} />
           <Route path="/live" element={<><Heading title="Live auctions" description="Follow open forward and reverse auctions on the local network." /><Auctions key="live" view="market" account={account} liveOnly /></>} />
           <Route path="/auctions" element={<><Heading title="Auction marketplace" description="Browse confirmed listings, compare leading prices, and create a sale." /><Auctions view="market" account={account} /></>} />
           <Route path="/auctions/:id" element={<AuctionDetail />} />

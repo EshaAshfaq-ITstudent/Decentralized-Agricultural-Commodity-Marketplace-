@@ -5,20 +5,20 @@ users-roles-listings-search backend, database architecture and seed data.
 
 ## Branch layout
 
-This branch keeps the team repository's integrated work intact and adds Member 1's work beside it:
+This branch keeps the team repository's integrated work intact and integrates Member 1 into the root apps:
 
 | Path | Contents |
 | --- | --- |
 | `contracts/ParticipantRegistry.sol`, `contracts/Marketplace.sol` | Member 1 smart contracts using the shared Hardhat 3 workspace |
 | `test/Member1.t.sol` | Solidity tests for roles, lots, listings and reservations |
-| `scripts/deploy-member1.mjs`, `scripts/verify-member1.mjs`, `scripts/test-marketplace-workflow.mjs` | Local deployment, configuration check and end-to-end farmer-to-buyer workflow |
-| `deployments/localhost.json` | Deployment record from the local Hardhat node |
+| `scripts/deploy-member1.mjs`, `scripts/verify-member1.mjs`, `scripts/test-marketplace-workflow.mjs` | Original standalone local deployment, configuration check and end-to-end workflow |
+| `frontend/scripts/deploy-marketplace.mjs`, `frontend/scripts/seed-marketplace.mjs` | Team-style local deployment and demo seed (mirrors to the API when reachable) |
+| `backend/marketplace-chain.mjs`, `backend/marketplace-routes.mjs`, `backend/smoke-marketplace.mjs`, `backend/seed-prices.mjs` | Integrated Member 1 API, chain reader, chain smoke test and simulated price seed |
+| `frontend/src/DirectMarket.tsx`, `frontend/src/PriceBoard.tsx`, `frontend/src/marketplace.ts`, `frontend/src/marketplace.css` | Integrated UI pages/routes `/market`, `/my-lots`, `/roles`, `/prices` |
 | `ml/price/` | Wheat price forecast model, FastAPI service, model card and recorded metrics |
-| `member-1/backend/` | Standalone Member 1 API (Express + Prisma) |
-| `member-1/frontend/` | Standalone Member 1 UI (React + Vite + Tailwind) |
-| `member-1/docs/ER-member1.md` | Member 1 data-model summary |
+| `member-1/backend/`, `member-1/frontend/`, `member-1/docs/ER-member1.md` | Original standalone Member 1 apps and data-model summary, kept for reference |
 
-The standalone `member-1/backend` and `member-1/frontend` apps were built before the team apps were unified. They are kept untouched here for review and folder-by-folder integration; they are not yet wired into the root `backend/` and `frontend/` apps or the root Prisma schema. No `.env` files or model binaries are committed.
+The standalone `member-1/backend` and `member-1/frontend` apps were built before the team apps were unified. Their functionality is now wired into the root `backend/` (wallet-session auth, confirmed-transaction verification, shared `AuditLog`), root `frontend/` (Harvest Exchange design system and in-app wallet) and root Prisma schema (`CommodityBatch`, `Listing`, `PriceRecord`). See [`docs/development/member-1.md`](../docs/development/member-1.md) for endpoints, routes and run steps. No `.env` files or model binaries are committed.
 
 ## Contracts (shared workspace, repo root)
 
@@ -46,7 +46,7 @@ cd ml/price
 python -m venv .venv && .venv\Scripts\activate     # Windows
 pip install -r requirements.txt
 python train.py
-uvicorn app:app --port 8000
+uvicorn app:app --port 8100
 ```
 
 ## Standalone Member 1 apps
@@ -65,9 +65,7 @@ Demo logins (seed): `farmer@ / buyer@ / inspector@ / admin@agrotrust.test`, pass
 
 ## Known gaps
 
-* The standalone backend/frontend have not yet been merged into the team's root apps (different auth model, Prisma `AuditLog` already exists for Members 3/4, and the team UI has its own design system).
 * No real price dataset yet: `train.py` falls back to simulated data, labelled as simulated everywhere. Add a CSV and record its source/licence in `ml/price/MODEL_CARD.md`.
-* Backend <-> chain sync (event indexer) is not in Member 1's scope; `Listing`/`CommodityBatch` have no `txHash` columns yet - add them when the indexer interface is agreed.
-* Standalone backend tests are not written yet (`npm test` is a placeholder); add supertest cases for T01 (unauthorized role, concurrent reserve).
-* Admin approval UI (calls `PATCH /auth/users/:id/verify` and `registry.verifyParticipant`) is not built; use curl/Postman for now.
+* The integrated API mirrors confirmed on-chain transactions into the database and keeps `registerTx`/`verifyTx`/`listedTx`/`reserveTx` columns; it does not run a background event indexer, so if the API misses a transaction the lot can be mirrored by replaying the action from the wallet.
 * On the simulated (random-walk) data the **naive baseline beat RandomForest/XGBoost** (MAE 21.4 vs 23.1). That is expected for a random walk, but with real data you must still show the model beats naive (NFR-09) or report honestly that it does not.
+* The original standalone app's JWT login path is intentionally not used by the integrated UI; demo accounts use the shared in-app wallet and Hardhat test keys.

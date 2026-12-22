@@ -1,4 +1,4 @@
-"""FastAPI inference for price forecast. Run: uvicorn app:app --port 8000"""
+"""FastAPI inference for price forecast. Run: uvicorn app:app --port 8100"""
 import os, datetime as dt
 import numpy as np, pandas as pd, joblib
 from fastapi import FastAPI
