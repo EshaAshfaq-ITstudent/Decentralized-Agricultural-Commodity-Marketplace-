@@ -1,0 +1,100 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FARMER
+  BUYER
+  INSPECTOR
+  WAREHOUSE
+  CARRIER
+  ADMIN
+}
+
+enum ListingStatus {
+  ACTIVE
+  RESERVED
+  SOLD
+  CANCELLED
+}
+
+model User {
+  id           Int              @id @default(autoincrement())
+  email        String           @unique
+  name         String
+  passwordHash String
+  role         Role
+  verified     Boolean          @default(false)
+  createdAt    DateTime         @default(now())
+  wallets      Wallet[]
+  batches      CommodityBatch[]
+  listings     Listing[]        @relation("seller")
+  reserved     Listing[]        @relation("reserver")
+}
+
+model Wallet {
+  id       Int       @id @default(autoincrement())
+  address  String    @unique
+  nonce    String
+  linkedAt DateTime?
+  userId   Int
+  user     User      @relation(fields: [userId], references: [id])
+}
+
+model CommodityBatch {
+  id         Int       @id @default(autoincrement())
+  batchCode  String    @unique
+  crop       String
+  quantityKg Int
+  grade      Int
+  location   String
+  verified   Boolean   @default(false)
+  farmerId   Int
+  farmer     User      @relation(fields: [farmerId], references: [id])
+  listings   Listing[]
+  createdAt  DateTime  @default(now())
+}
+
+model Listing {
+  id           Int            @id @default(autoincrement())
+  batchId      Int
+  batch        CommodityBatch @relation(fields: [batchId], references: [id])
+  sellerId     Int
+  seller       User           @relation("seller", fields: [sellerId], references: [id])
+  pricePerKg   Int
+  status       ListingStatus  @default(ACTIVE)
+  reservedById Int?
+  reservedBy   User?          @relation("reserver", fields: [reservedById], references: [id])
+  reservedAt   DateTime?
+  createdAt    DateTime       @default(now())
+
+  @@index([status, pricePerKg])
+}
+
+model PriceRecord {
+  id        Int      @id @default(autoincrement())
+  crop      String
+  market    String
+  date      DateTime
+  price     Float
+  simulated Boolean  @default(false)
+
+  @@unique([crop, market, date])
+  @@index([crop, market, date])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?
+  action    String
+  entity    String
+  entityId  String
+  txHash    String?
+  createdAt DateTime @default(now())
+}
