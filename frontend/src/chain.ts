@@ -19,7 +19,7 @@ export async function signer() {
 }
 
 export async function deployments(): Promise<Record<Mode | "QualityCertificate", Deployment>> {
-  const response = await fetch("/local-deployment.json", { cache: "no-store" });
+  const response = await fetch(import.meta.env.VITE_AGROTRUST_DEPLOYMENT ?? "/local-deployment.json", { cache: "no-store" });
   if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
     throw new Error("Run the local deployment script to connect the auction catalogue.");
   }

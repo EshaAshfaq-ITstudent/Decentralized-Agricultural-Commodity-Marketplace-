@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +17,7 @@ class QualityApiTests(unittest.TestCase):
         path = Path(self.folder) / "model.npz"
         np.savez(path, weights=np.zeros(1728), bias=2,
                  version="fixture-v1", preprocessing="rgb-pad24-v1")
+        self.path = path
         self.client = self.enterContext(TestClient(create_app(path)))
 
     def upload(self, content):
@@ -43,6 +45,25 @@ class QualityApiTests(unittest.TestCase):
         })
         self.assertEqual(result.status_code, 413)
         self.assertIn("multipart size", result.json()["detail"])
+
+    def test_comparison_is_optional_and_experimental_always_requires_review(self):
+        image = BytesIO()
+        Image.new("RGB", (24, 20)).save(image, "PNG")
+        files = {"image": ("test.png", image.getvalue(), "image/png")}
+        self.assertEqual(self.client.post("/predict?compare=true", files=files).status_code, 503)
+        with patch("api.ExperimentalCnn") as load_cnn:
+            load_cnn.return_value.version = "fixture-cnn"
+            load_cnn.return_value.damage_score.return_value = .93
+            with TestClient(create_app(self.path, "optional.pt")) as client:
+                default = client.post("/predict", files=files).json()
+                compared = client.post("/predict?compare=true", files=files).json()
+                self.assertNotIn("comparison", default)
+                experimental = compared.pop("comparison")
+                self.assertEqual(default, compared)
+                self.assertTrue(experimental["experimental"])
+                self.assertTrue(experimental["review_required"])
+                self.assertEqual(experimental["model_version"], "fixture-cnn")
+                load_cnn.return_value.damage_score.assert_called_once()
 
     def test_missing_model_is_unavailable(self):
         with TestClient(create_app(Path(self.folder) / "missing.npz")) as client:
