@@ -1,0 +1,52 @@
+{
+  "model_version": "wheatvision-logreg-v1",
+  "low": 0.275,
+  "high": 0.725,
+  "validation": {
+    "review_rate": 0.2272047832585949,
+    "missed_damage": 26,
+    "damage_safe_recall": 0.8779342723004695
+  },
+  "holdout": {
+    "review_rate": 0.3273596176821983,
+    "missed_damage": 28,
+    "damage_safe_recall": 0.8951310861423221
+  },
+  "holdout_binary_confusion": [
+    [
+      416,
+      154
+    ],
+    [
+      66,
+      201
+    ]
+  ],
+  "holdout_binary_report": {
+    "healthy": {
+      "precision": 0.8630705394190834,
+      "recall": 0.7298245614035026,
+      "f1-score": 0.7908745247148237,
+      "support": 190.00000000000102
+    },
+    "damage": {
+      "precision": 0.5661971830985955,
+      "recall": 0.7528089887640479,
+      "f1-score": 0.6463022508038622,
+      "support": 88.99999999999982
+    },
+    "accuracy": 0.7371565113500597,
+    "macro avg": {
+      "precision": 0.7146338612588394,
+      "recall": 0.7413167750837752,
+      "f1-score": 0.7185883877593429,
+      "support": 279.00000000000085
+    },
+    "weighted avg": {
+      "precision": 0.7683690028150573,
+      "recall": 0.7371565113500563,
+      "f1-score": 0.7447564875174204,
+      "support": 279.00000000000085
+    }
+  }
+}

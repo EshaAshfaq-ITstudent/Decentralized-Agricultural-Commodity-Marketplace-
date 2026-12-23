@@ -1,3 +1,5 @@
+import { BidTrend, TransactionReference } from "./TradingComponents";
+import { Clock3, Grid2X2, List, Wheat } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ConfirmAction } from "./ConfirmAction";
 import { countdown } from "./countdown.mjs";
@@ -8,7 +10,7 @@ import { deadlineFromLatest, localChainTime, parseTotalEth, showTotalEth } from 
 
 type Row = { id: bigint; listing: Listing; mode: Mode; deployment: Deployment };
 type Demo = { reference: string; commodity: string; quantity: string; grade: string; owner: string; participant: string };
-type Bid = { wallet: string; price: bigint; lot: string; key: string };
+type Bid = { wallet: string; price: bigint; lot: string; key: string; hash: string };
 const modes = ["ForwardAuction", "ReverseAuction"] as const;
 const statuses = ["Missing", "Open", "Cancelled", "Finalized"];
 
@@ -21,7 +23,7 @@ function url(row: Row) { return (row.mode === "ForwardAuction" ? "/auctions/" : 
 
 type View = "overview" | "market" | "detail" | "activity";
 
-export function Auctions({ view, direction, auctionId, account }: { view: View; direction?: Mode; auctionId?: string; account?: string }) {
+export function Auctions({ view, direction, auctionId, account, liveOnly = false }: { view: View; direction?: Mode; auctionId?: string; account?: string; liveOnly?: boolean }) {
   const inflight = useRef(false);
   const [online, setOnline] = useState(false);
   const [activity, setActivity] = useState<(Bid & { auction: string; direction: Mode })[]>([]);
@@ -33,6 +35,10 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
   const [bids, setBids] = useState<Bid[]>([]);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [layout, setLayout] = useState<"grid" | "table">("grid");
+  const [sort, setSort] = useState("recent");
+  const [commodity, setCommodity] = useState("");
+  const commodities = Array.from(new Set(Object.values(demo).map((entry) => entry.commodity))).sort();
   const [mode, setMode] = useState<Mode>(direction ?? "ForwardAuction");
   const [tx, setTx] = useState("");
   const [error, setError] = useState("");
@@ -107,7 +113,7 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
       contract.queryFilter(contract.filters.BidAccepted(row.id), row.deployment.block).then((logs) => {
         if (!active) return;
         setBids(logs.flatMap((log) => "args" in log
-          ? [{ wallet: log.args.bidder, price: log.args.price, lot: log.args.lotRef, key: log.transactionHash + ":" + log.index }] : []));
+          ? [{ wallet: log.args.bidder, price: log.args.price, lot: log.args.lotRef, hash: log.transactionHash, key: log.transactionHash + ":" + log.index }] : []));
       }).catch(() => { if (active) setError("Could not read bid history from the local chain."); });
     }
     return () => { active = false; };
@@ -137,7 +143,7 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
       const contract = readContract(deployment);
       const logs = await contract.queryFilter(contract.filters.BidAccepted(null, account), deployment.block);
       return logs.flatMap((log) => "args" in log ? [{ wallet: log.args.bidder, price: log.args.price, lot: log.args.lotRef,
-        key: log.transactionHash + ":" + log.index, auction: String(log.args.id), direction: kind, block: log.blockNumber, index: log.index }] : []);
+        hash: log.transactionHash, key: log.transactionHash + ":" + log.index, auction: String(log.args.id), direction: kind, block: log.blockNumber, index: log.index }] : []);
     })).then((groups) => { if (active) setActivity(groups.flat().sort((a, b) => b.block - a.block || b.index - a.index)); })
       .catch(() => { if (active) setActivityError("Bid history is temporarily unavailable."); });
     return () => { active = false; };
@@ -147,7 +153,7 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
     event.preventDefault();
     if (!config) return;
     const form = new FormData(event.currentTarget);
-    setPendingAction({ label: "Create this auction on the local test chain?", run: () => void write(config[mode], async (contract) => {
+    setPendingAction({ label: (mode === "ForwardAuction" ? "Forward sale" : "Reverse purchase") + " | " + text(form, "subject") + " | " + text(form, "price") + " test ETH total | " + text(form, "minutes") + " minutes | Hardhat 31337", run: () => void write(config[mode], async (contract) => {
       const block = await rpc.getBlock("latest");
       if (!block) throw new Error("Local chain time is unavailable.");
       return contract.create(hash(text(form, "subject")), deadlineFromLatest(block.timestamp, 60 * Number(text(form, "minutes"))), parseTotalEth(text(form, "price")));
@@ -163,8 +169,12 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
       : contract.offer(row.id, parseTotalEth(text(form, "price")), hash(text(form, "lot")))) });
   }
 
-  const visible = rows.filter((item) => (!direction || item.mode === direction) && (filter === "all" || filter === item.mode || filter === status(item, seconds))
+  const visible = rows.filter((item) => (!liveOnly || status(item, seconds) === "Open") && (!commodity || demo[item.listing.subjectRef]?.commodity === commodity) && (!direction || item.mode === direction) && (filter === "all" || filter === item.mode || filter === status(item, seconds))
     && (key(item) + item.listing.subjectRef + (demo[item.listing.subjectRef]?.commodity ?? "")).toLowerCase().includes(search.trim().toLowerCase()));
+  if (sort === "deadline") visible.sort((a, b) => Number(a.listing.closesAt - b.listing.closesAt));
+  if (sort === "price") visible.sort((a, b) => a.listing.leadingPrice < b.listing.leadingPrice ? -1 : a.listing.leadingPrice > b.listing.leadingPrice ? 1 : 0);
+  const details = row ? demo[row.listing.subjectRef] : undefined;
+
 
   return <div className="grid gap-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -180,12 +190,12 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
     {view === "activity" && <section className="panel grid gap-3"><h2>Confirmed bid history</h2>
       {activityError && <p role="alert">{activityError}</p>}
       {!account ? <p className="muted">Connect a wallet to see its confirmed bids and offers.</p> : loading ? <p role="status">Loading local chain...</p> : !activity.length ? <p className="muted">This wallet has no confirmed bids or offers.</p> :
-        <div className="overflow-x-auto"><table><thead><tr><th>Auction</th><th>Total (test ETH)</th><th>Lot reference</th></tr></thead><tbody>
-          {activity.map((bid) => <tr key={bid.key}><td><Link className="table-link" to={(bid.direction === "ForwardAuction" ? "/auctions/" : "/reverse/") + bid.auction}>#{bid.auction}</Link></td><td>{showTotalEth(bid.price)}</td><td>{bid.lot}</td></tr>)}
+        <div className="overflow-x-auto"><table><thead><tr><th>Trade</th><th>Total (test ETH)</th><th>Lot reference</th><th>Transaction</th></tr></thead><tbody>
+          {activity.map((bid) => <tr key={bid.key}><td><Link className="table-link" to={(bid.direction === "ForwardAuction" ? "/auctions/" : "/reverse/") + bid.auction}>{bid.direction === "ForwardAuction" ? "Bid" : "Offer"} #{bid.auction}</Link></td><td className="technical">{showTotalEth(bid.price)}</td><td className="technical break-all">{bid.lot}</td><td><TransactionReference hash={bid.hash} /></td></tr>)}
         </tbody></table></div>}
     </section>}
-    {view === "overview" &&     <div className="grid gap-4 sm:grid-cols-3">
-      {["Open", "Awaiting finalization", "Finalized"].map((state) => <div className="panel" key={state}>
+    {view === "overview" && <div className="overview-strip">
+      {["Open", "Awaiting finalization", "Finalized"].map((state) => <div key={state}>
         <p className="muted">{state}</p><strong className="result">{loading || error ? "-" : rows.filter((item) => status(item, seconds) === state).length}</strong>
       </div>)}
     </div>}
@@ -209,14 +219,37 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
       <p className="muted">Latest 50 auctions per contract. Counts are based on confirmed chain state.</p>
     </section>}
     {(view === "overview" || view === "market") && <section className="panel grid gap-4">
-      <h2>{view === "overview" ? "Recent on-chain auctions" : "Auction catalogue"}</h2>
+      <div className="flex flex-wrap justify-between items-center gap-2"><h2>{view === "overview" ? "Recent on-chain auctions" : "Auction catalogue"}</h2>
+      {view === "market" && <div className="view-controls" aria-label="Listing view">
+        <button className="secondary" aria-label="Grid view" aria-pressed={layout === "grid"} onClick={() => setLayout("grid")}><Grid2X2 size={18}/></button>
+        <button className="secondary" aria-label="Table view" aria-pressed={layout === "table"} onClick={() => setLayout("table")}><List size={18}/></button>
+      </div>}</div>
       <div className="flex flex-wrap gap-3">
         <input aria-label="Search auctions" placeholder="Commodity, ID, or lot reference" value={search} onChange={(event) => setSearch(event.target.value)} />
         <select aria-label="Filter auctions" value={filter} onChange={(event) => setFilter(event.target.value)}>
           <option value="all">All auctions</option><option value="ForwardAuction">Forward</option><option value="ReverseAuction">Reverse</option><option>Open</option><option>Awaiting finalization</option><option>Finalized</option><option>Cancelled</option>
         </select>
+        {view === "market" && <>
+          <select aria-label="Commodity" value={commodity} onChange={(event) => setCommodity(event.target.value)}><option value="">All commodities</option>{commodities.map((item) => <option key={item}>{item}</option>)}</select>
+          <select aria-label="Sort auctions" value={sort} onChange={(event) => setSort(event.target.value)}><option value="recent">Chain catalogue order</option><option value="deadline">Closing soonest</option><option value="price">Lowest leading price</option></select>
+        </>}
       </div>
-      {loading ? <div role="status" aria-label="Loading local chain" className="grid gap-2"><div className="skeleton"/><div className="skeleton"/></div> : visible.length === 0 ? <p>No matching auctions.</p> :
+      {loading ? <div role="status" aria-label="Loading local chain" className="grid gap-2"><div className="skeleton"/><div className="skeleton"/></div> : visible.length === 0 ? <p>No matching auctions.</p> : view === "market" && layout === "grid" ?
+        <div className="listing-grid">{visible.map((item) => {
+          const info = demo[item.listing.subjectRef];
+          const wheat = info?.commodity.toLowerCase().includes("wheat");
+          return <article className="listing-tile" key={key(item)}>
+            {wheat ? <img src="/wheat-field.jpg" width="1280" height="960" loading="lazy" alt="Illustrative wheat field for this demo lot" /> : <div className="listing-placeholder"><Wheat size={27} aria-hidden="true"/><span>Lot image unavailable</span></div>}
+            <div className="flex flex-wrap justify-between items-center gap-2"><span className="status-pill">{status(item, seconds)}</span><span className="muted">{info ? "Demo metadata" : item.mode === "ForwardAuction" ? "Forward sale" : "Purchase request"}</span></div>
+            <h3 className="font-semibold">{info?.commodity ?? (item.mode === "ForwardAuction" ? "Forward sale #" : "Reverse request #") + item.id}</h3>
+            <p className="muted">{info ? info.quantity + " | " + info.grade : "Quantity and grade unavailable"}</p>
+            <p className="muted">{info?.owner ?? "Participant"} <span className="technical break-all">{info ? "" : item.listing.creator}</span></p>
+            <p className="technical break-all" title={item.listing.subjectRef}>{item.listing.subjectRef.slice(0, 14)}...{item.listing.subjectRef.slice(-6)}</p>
+            <p className="technical amount-mark"><img src="/brand/ethereum.svg" width="15" height="15" alt="" />{item.listing.leader === ZeroAddress ? "No confirmed offers" : showTotalEth(item.listing.leadingPrice) + " (test)"}</p>
+            <p className="flex gap-2 items-center technical"><Clock3 size={15}/>{countdown(Number(item.listing.closesAt) - seconds)}</p>
+            <Link className="table-link" to={url(item)}>View {item.mode === "ForwardAuction" ? "auction" : "request"}</Link>
+          </article>;
+        })}</div> :
         <div className="overflow-x-auto"><table className="catalogue-table"><thead><tr><th>Auction</th><th>Status</th><th>Leading price (test ETH)</th><th>Time left</th></tr></thead>
         <tbody>{(view === "overview" ? visible.slice(0, 5) : visible).map((item) => <tr key={key(item)}>
           <td className="catalogue-title"><Link className="table-link" to={url(item)}>{item.mode === "ForwardAuction" ? "Forward" : "Reverse"} #{String(item.id)}</Link>{demo[item.listing.subjectRef] && <div className="muted">{demo[item.listing.subjectRef].commodity} | {demo[item.listing.subjectRef].quantity} | {demo[item.listing.subjectRef].grade}</div>}</td>
@@ -225,36 +258,50 @@ export function Auctions({ view, direction, auctionId, account }: { view: View; 
         </tr>)}</tbody></table></div>}
       <p className="muted">Showing up to 50 recent auctions per contract.</p>
     </section>}
-    {view === "market" && <form className="panel grid gap-3" onSubmit={create}>
+    {view === "market" && !liveOnly && <form id="create-auction" className="panel trade-form grid gap-3" onSubmit={create}>
       <h2>Create auction or purchase request</h2>
       {!direction && <label>Type <select value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
         <option value="ForwardAuction">Forward sale</option><option value="ReverseAuction">Reverse purchase request</option>
       </select></label>}
       <label>{mode === "ForwardAuction" ? "Lot reference" : "Purchase request reference"} <input required name="subject" maxLength={150} /></label>
-      <label>{mode === "ForwardAuction" ? "Minimum" : "Maximum"} total price (ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
+      <label>{mode === "ForwardAuction" ? "Minimum" : "Maximum"} total price (test ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
       <label>Duration (minutes) <input required type="number" name="minutes" min="1" max="10080" defaultValue="30" /></label>
       <button className="primary" disabled={!config || busy}>Create on chain</button>
     </form>}
     {view === "detail" && !row && <section className="panel">{loading ? <div className="skeleton" role="status" aria-label="Loading auction"/> : <p>No auction found for this ID.</p>}</section>}
-    {row && <section className="panel grid gap-4">
-      <h2>{demo[row.listing.subjectRef]?.commodity ?? "Auction #" + row.id}</h2>
-      <div className="grid sm:grid-cols-3 gap-3">
-        <div><dt>Time left</dt><dd>{countdown(Number(row.listing.closesAt) - seconds)}</dd></div>
-        <div><dt>Leading total ? test ETH</dt><dd>{row.listing.leader === ZeroAddress ? "No bids" : showTotalEth(row.listing.leadingPrice)}</dd></div>
-        <div><dt>{row.mode === "ForwardAuction" ? "Seller" : "Buyer"}</dt><dd className="break-all">{demo[row.listing.subjectRef]?.owner ?? row.listing.creator}</dd></div>
-      </div>
-      {demo[row.listing.subjectRef] && <p className="muted">{demo[row.listing.subjectRef].quantity} ? {demo[row.listing.subjectRef].grade} ? Demo metadata</p>}
-      <p className="break-all">{status(row, seconds)}. Reference {row.listing.subjectRef}</p>
+    {row && <div className="trade-detail">
+      <section className="panel grid gap-3">
+        {details?.commodity.toLowerCase().includes("wheat") && <img className="trade-photo" src="/wheat-field.jpg" width="1280" height="960" alt="Illustrative wheat field for this demo lot" />}
+        <span className="status-pill justify-self-start">{status(row, seconds)}</span>
+        <h2>{details?.commodity ?? "Auction #" + row.id}</h2>
+        <dl className="grid gap-3">
+          <div><dt>{row.mode === "ForwardAuction" ? "Seller" : "Buyer"}</dt><dd className="break-all">{details?.owner ?? row.listing.creator}</dd></div>
+          <div><dt>Lot or request reference</dt><dd className="technical break-all">{row.listing.subjectRef}</dd></div>
+          <div><dt>Quantity and grade</dt><dd>{details ? details.quantity + " | " + details.grade + " (demo)" : "Unavailable from the current trading record"}</dd></div>
+          <div><dt>Quality verification</dt><dd>Linked certificate unavailable</dd></div>
+          {row.listing.status === 3n && <div><dt>Winning wallet</dt><dd className="technical break-all">{row.listing.leader === ZeroAddress ? "No winning offer" : row.listing.leader}</dd></div>}
+        </dl>
+        <Link className="table-link" to="/certificates">Verify a certificate</Link>
+      </section>
+      <section className="panel trade-ticket grid gap-3">
+        <h2>{row.mode === "ForwardAuction" ? "Place a bid" : "Submit a supplier offer"}</h2>
+        <dl className="grid gap-2">
+          <div><dt>{row.mode === "ForwardAuction" ? "Leading bid" : "Best offer"}</dt><dd className="result amount-mark"><img src="/brand/ethereum.svg" width="20" height="20" alt="" />{row.listing.leader === ZeroAddress ? "No bids yet" : showTotalEth(row.listing.leadingPrice)}</dd></div>
+          <div><dt>{row.mode === "ForwardAuction" ? "Sale floor" : "Purchase ceiling"} (test ETH)</dt><dd className="technical">{showTotalEth(row.listing.priceLimit)}</dd></div>
+          <div><dt>Time left</dt><dd className="technical">{countdown(Number(row.listing.closesAt) - seconds)}</dd></div>
+        </dl>
+        <p className="muted">{row.mode === "ForwardAuction" ? "Buyers must beat the leading bid by at least 1 wei." : "Suppliers must undercut the leading offer and stay within the buyer's ceiling."} Hardhat development network.</p>
       {status(row, seconds) === "Open" && <form className="grid gap-3" onSubmit={participate}>
-        <label>Total price (ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
+        <label>Total price (test ETH) <input required name="price" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,18})?" /></label>
         {row.mode === "ReverseAuction" && <label>Supplier lot reference <input required name="lot" maxLength={150} /></label>}
         <button className="primary" disabled={busy}>{row.mode === "ForwardAuction" ? "Submit bid" : "Submit offer"}</button>
       </form>}
       {status(row, seconds) === "Awaiting finalization" && <button className="primary" disabled={busy} onClick={() => setPendingAction({label: "Finalize this auction and record the winning offer?", run: () => void write(row.deployment, (contract) => contract.finalize(row.id))})}>Finalize on chain</button>}
-      {demo[row.listing.subjectRef] && <p className="muted">Demo: {demo[row.listing.subjectRef].owner} and {demo[row.listing.subjectRef].participant}</p>}<h3 className="font-bold">Confirmed bids and offers</h3>
-      {bids.length ? <div className="overflow-x-auto"><table><thead><tr><th>Wallet</th><th>Total price</th><th>Lot reference</th></tr></thead><tbody>
-        {bids.map((bid) => <tr key={bid.key}><td>{bid.wallet}</td><td>{showTotalEth(bid.price)}</td><td>{bid.lot}</td></tr>)}
+      </section><section className="panel trade-history grid gap-3">
+      {demo[row.listing.subjectRef] && <p className="muted">Demo: {demo[row.listing.subjectRef].owner} and {demo[row.listing.subjectRef].participant}</p>}<h3 className="font-bold">Confirmed bids and offers</h3><BidTrend prices={bids.map((event) => event.price)} />
+      {bids.length ? <div className="overflow-x-auto"><table><thead><tr><th>Wallet</th><th>Total price (test ETH)</th><th>Lot reference</th><th>Transaction</th></tr></thead><tbody>
+        {bids.map((bid) => <tr key={bid.key}><td className="technical">{bid.wallet}</td><td className="technical">{showTotalEth(bid.price)}</td><td className="technical">{bid.lot}</td><td><TransactionReference hash={bid.hash} /></td></tr>)}
       </tbody></table></div> : <p>No confirmed bids.</p>}
-    </section>}
+    </section></div>}
   </div>;
 }
