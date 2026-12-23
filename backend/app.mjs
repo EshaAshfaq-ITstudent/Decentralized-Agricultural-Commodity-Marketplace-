@@ -3,6 +3,7 @@ import express from "express";
 import { getAddress, isHexString, verifyMessage } from "ethers";
 import { registerSupplyRoutes } from "./supply-routes.mjs";
 import { registerMember3 } from "./member3.mjs";
+import { registerMarketplaceRoutes } from "./marketplace-routes.mjs";
 
 const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImage = 5 * 1024 * 1024;
@@ -23,7 +24,7 @@ function digest(value) {
   return value.toLowerCase();
 }
 
-export function createApp({ db, chain, supply, modelUrl = "http://127.0.0.1:8000", riskUrl = "http://127.0.0.1:8003", deliveryUrl, request = fetch }) {
+export function createApp({ db, chain, supply, marketplace, modelUrl = "http://127.0.0.1:8000", riskUrl = "http://127.0.0.1:8003", deliveryUrl, priceUrl, request = fetch }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "16kb" }));
@@ -228,6 +229,9 @@ export function createApp({ db, chain, supply, modelUrl = "http://127.0.0.1:8000
   // Member 4: warehouse inventory, shipments, custody, proof of delivery and the public QR passport.
   if (supply) registerSupplyRoutes(app, { db, chain, supply, authenticate, fail, request, deliveryUrl });
   registerMember3(app, { db, chain, authenticate, fail, request, riskUrl });
+
+  // Member 1: participant roles, direct-lot listings, fixed-price reservations, price history and forecast.
+  registerMarketplaceRoutes(app, { db, marketplace, authenticate, fail, request, priceUrl });
 
   app.use((error, _req, res, _next) => {
     if (error.code === "P2002") return res.status(409).json({ error: "Transaction already recorded" });

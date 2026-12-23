@@ -1,0 +1,24 @@
+{
+  "version": "price-20261209",
+  "best": "random_forest",
+  "residual_std": 28.267351769967767,
+  "simulated_data": true,
+  "metrics": {
+    "naive": {
+      "MAE": 21.36651583710407,
+      "RMSE": 26.929268841949476
+    },
+    "random_forest": {
+      "MAE": 23.053697456703805,
+      "RMSE": 28.969553588301366,
+      "val_MAE": 23.06552293190833
+    },
+    "xgboost": {
+      "MAE": 24.916015625,
+      "RMSE": 30.85141049461632,
+      "val_MAE": 23.31789217862216
+    }
+  },
+  "beats_naive": false,
+  "trained_on": "2026-12-09"
+}

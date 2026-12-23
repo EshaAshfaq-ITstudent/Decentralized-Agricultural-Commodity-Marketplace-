@@ -55,6 +55,68 @@ model Message {
   @@index([negotiationId, createdAt])
 }
 
+// ---- Member 1: direct lots, listings and price history ------------------------------------
+
+enum ListingStatus {
+  ACTIVE
+  RESERVED
+  SOLD
+  CANCELLED
+}
+
+model CommodityBatch {
+  id              String    @id @default(uuid())
+  lotRef          String    @unique
+  batchCode       String    @unique
+  seller          String
+  crop            String
+  quantityKg      Int
+  grade           Int
+  location        String
+  verified        Boolean   @default(false)
+  certificateHash String?
+  registerTx      String    @unique
+  verifyTx        String?   @unique
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  listings        Listing[]
+
+  @@index([seller, createdAt])
+  @@index([crop, grade])
+}
+
+model Listing {
+  id          String           @id @default(uuid())
+  batchId     String
+  batch       CommodityBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  seller      String
+  pricePerKg  Int
+  status      ListingStatus    @default(ACTIVE)
+  reservedBy  String?
+  reservedAt  DateTime?
+  listedTx    String
+  reserveTx   String?
+  cancelTx    String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([status, pricePerKg])
+  @@index([seller, createdAt])
+  @@index([batchId])
+}
+
+model PriceRecord {
+  id        String   @id @default(uuid())
+  crop      String
+  market    String
+  date      DateTime
+  price     Float
+  simulated Boolean  @default(false)
+
+  @@unique([crop, market, date])
+  @@index([crop, market, date])
+}
+
 // ---- Member 4: warehouse inventory, shipments and custody ---------------------------------
 
 enum MovementKind {

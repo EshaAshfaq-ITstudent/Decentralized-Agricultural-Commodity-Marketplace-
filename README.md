@@ -15,14 +15,16 @@ AgroTrust is a team project for growers, buyers, inspectors, warehouse operators
 
 ## Development status
 
-Member 2's trading and quality demo, auction contracts, quality baseline, and application UI are available on the main branch. Marketplace, escrow, warehousing, logistics, traceability, and forecasting describe the broader project scope. Check the relevant module branch or pull request for implementation status.
+Member 2's trading and quality demo, auction contracts, quality baseline, and application UI are available on the main branch. Member 1's participant registry, direct marketplace, price outlook and price-forecast model are integrated in the root apps (`/market`, `/my-lots`, `/roles`, `/prices`) on the Member 1 workstream branch. Escrow and settlement describe the remaining broader project scope. Check the relevant module branch or pull request for implementation status.
 
 - [Auction and certificate contracts](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/6)
 - [Grain quality baseline](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/7)
 - [Trading and quality handover](docs/development/member-2-handover.md)
 - [Team MetaMask setup and Inspector verification](docs/development/member-2-metamask-setup.md)
+- [Member 1: participants, direct marketplace and price outlook](docs/development/member-1.md) ([PR #35](https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-/pull/35))
 - [Warehouse, supply chain, delivery ML and deployment (Member 4)](docs/development/member-4.md)
 - [Delivery delay model card](ml/delivery-delay/MODEL_CARD.md)
+- [Wheat price forecast model card](ml/price/MODEL_CARD.md)
 
 ## Team workflow
 
