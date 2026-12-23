@@ -12,6 +12,8 @@ import { WalletPicker } from "./WalletPicker";
 import { useWalletSelection } from "./wallets";
 import "./style.css";
 import "./supply-fx.css";
+import "./workspace-motion.css";
+import "./market-live.css";
 
 const Auctions = lazy(() => import("./Auctions").then((module) => ({ default: module.Auctions })));
 const Workspace = lazy(() => import("./Workspace").then((module) => ({ default: module.Workspace })));
@@ -59,6 +61,14 @@ if (location.pathname === "/" && legacy[location.hash]) history.replaceState(nul
 
 function Heading({ title, description }: { title: string; description: string }) {
   return <header className="page-heading"><h1>{title}</h1><p>{description}</p></header>;
+}
+
+function RouteLoading() {
+  return <div className="route-loading" role="status" aria-label="Loading view">
+    <div className="route-loader">Loading workspace</div>
+    <div className="skeleton" />
+    <div className="route-skeleton-grid"><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /><div className="skeleton" /></div>
+  </div>;
 }
 
 function AuctionDetail({ reverse = false }: { reverse?: boolean }) {
@@ -124,6 +134,7 @@ function Shell() {
   if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
   return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
     <a className="skip-link" href="#main-content">Skip to content</a>
+    <div className="route-progress" key={route.pathname} aria-hidden="true" />
     {menu && <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMenu(false)} />}
     <aside id="workspace-navigation" className={"sidebar" + (menu ? " is-open" : "")} onKeyDown={(event) => { if (event.key === "Escape") setMenu(false); }}>
       <NavLink to="/" className="brand" aria-label="AgroTrust landing page"><Brand compact={compact} /></NavLink>
@@ -146,7 +157,7 @@ function Shell() {
       </header>
       {walletNotice && <div className="toast" role="alert"><span>{walletNotice}</span><button aria-label="Dismiss wallet message" onClick={() => setWalletNotice("")}><X size={17} /></button></div>}
       <main id="main-content" className="main-content">
-        <Suspense fallback={<div className="skeleton" role="status" aria-label="Loading view" />}><div key={route.pathname} className="route-view"><Routes>
+        <Suspense fallback={<RouteLoading />}><div key={route.pathname} className="route-view"><Routes>
           <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
             <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/market">Direct lots</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
             <Auctions view="overview" account={account} /></>} />
@@ -157,7 +168,7 @@ function Shell() {
           <Route path="/live" element={<><Heading title="Live auctions" description="Follow open forward and reverse auctions on the local network." /><Auctions key="live" view="market" account={account} liveOnly /></>} />
           <Route path="/auctions" element={<><Heading title="Auction marketplace" description="Browse confirmed listings, compare leading prices, and create a sale." /><Auctions view="market" account={account} /></>} />
           <Route path="/auctions/:id" element={<AuctionDetail />} />
-          <Route path="/reverse" element={<><Heading title="Reverse auction requests" description="Open a purchase request and compare offers from suppliers." /><Auctions view="market" direction="ReverseAuction" account={account} /></>} />
+          <Route path="/reverse" element={<><Heading title="Reverse auction requests" description="Open a purchase request and compare offers from suppliers." /><Auctions key="reverse" view="market" direction="ReverseAuction" account={account} /></>} />
           <Route path="/reverse/:id" element={<AuctionDetail reverse />} />
           <Route path="/activity" element={<><Heading title="My trading activity" description="Review confirmed bids and offers from your connected wallet." /><Auctions view="activity" account={account} /></>} />
           <Route path="/negotiations" element={<><Heading title="Negotiation workspace" description="Discuss terms with the other wallet in a private trading thread." /><Workspace key="negotiations" view="negotiations" /></>} />

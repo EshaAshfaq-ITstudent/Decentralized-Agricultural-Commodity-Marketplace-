@@ -1,0 +1,64 @@
+/* AgroTrust workspace: loading polish, page accents and PC layout refinements.
+   Loaded after style.css and supply-fx.css; additive only. */
+
+::selection { background: color-mix(in srgb, var(--sage) 55%, transparent); color: var(--text); }
+
+/* top loading line on every workspace route change */
+.route-progress { position: fixed; inset: 0 0 auto 0; z-index: 60; height: 3px; pointer-events: none; background: linear-gradient(90deg, var(--sage), #b68a49, var(--sage)); box-shadow: 0 0 18px color-mix(in srgb, var(--sage) 55%, transparent); transform-origin: left; animation: route-progress .72s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes route-progress { 0% { transform: scaleX(0); opacity: 1; } 72% { transform: scaleX(.88); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* whole-workspace ambient depth, kept subtle for tables and forms */
+.workspace-shell { min-height: 100vh; background: radial-gradient(64rem 34rem at 102% -8%, color-mix(in srgb, var(--sage) 13%, transparent), transparent 68%), radial-gradient(48rem 30rem at -4% 40%, color-mix(in srgb, #b68a49 8%, transparent), transparent 70%); }
+.topbar { box-shadow: 0 1px 0 var(--border), 0 14px 34px -30px #0b1a10; transition: box-shadow .3s, background .3s; }
+.app-shell.compact-shell .topbar { padding-inline: clamp(1rem, 3vw, 2.5rem); }
+
+/* editorial underline beneath page headings */
+.page-heading { position: relative; }
+.page-heading::after { content: ""; position: absolute; left: 0; bottom: -.72rem; width: 4.2rem; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--sage), #b68a49); transform-origin: left; animation: heading-rule .85s cubic-bezier(.2, .7, .2, 1) .08s both; }
+@keyframes heading-rule { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+
+/* route loading fallback: looks intentional instead of a single bar */
+.route-loading { display: grid; gap: 1.1rem; padding-top: .2rem; }
+.route-loader { display: inline-flex; align-items: center; gap: .65rem; width: max-content; max-width: 100%; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--surface) 82%, transparent); color: var(--muted); font-size: .82rem; }
+.route-loader::before { content: ""; width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--action) 25%, transparent); border-top-color: var(--action); animation: route-spin .8s linear infinite; }
+@keyframes route-spin { to { transform: rotate(360deg); } }
+.route-loading .skeleton { height: 4.4rem; border-radius: .75rem; }
+.route-skeleton-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.route-skeleton-grid .skeleton { height: 8.5rem; border-radius: .75rem; }
+.route-skeleton-grid .skeleton:first-child { grid-column: 1 / -1; height: 11rem; }
+
+/* forms and panels: crisp feedback */
+.panel { transition: border-color .25s, box-shadow .3s, transform .3s cubic-bezier(.2, .7, .2, 1); }
+.panel:hover { border-color: color-mix(in srgb, var(--action) 36%, var(--border)); box-shadow: 0 18px 40px -32px #0b1a10; }
+input, select, textarea { transition: border-color .2s, box-shadow .22s, background .2s; }
+input:focus, select:focus, textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sage) 26%, transparent); }
+table tbody tr { transition: background .2s; }
+table tbody tr:hover { background: color-mix(in srgb, var(--selected) 55%, transparent); }
+.toast { animation: toast-enter .28s cubic-bezier(.3, 1.4, .5, 1); }
+
+/* smooth native view transitions where the browser supports them */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-old .22s ease both; }
+  ::view-transition-new(root) { animation: vt-new .42s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes vt-old { to { opacity: 0; transform: scale(.992); } }
+  @keyframes vt-new { from { opacity: 0; transform: translateY(12px) scale(.996); } }
+}
+
+@media (min-width: 1440px) {
+  .main-content { width: min(100%, 96rem); padding-top: 2.35rem; padding-bottom: 4rem; }
+  .page-heading { margin-bottom: 1.85rem; }
+  .page-heading h1 { font-size: clamp(2.3rem, 2.8vw, 3rem); }
+  .topbar { min-height: 4.5rem; }
+  .panel { padding: clamp(1.25rem, 1.8vw, 1.75rem); }
+}
+@media (max-width: 700px) {
+  .route-skeleton-grid { grid-template-columns: 1fr; }
+  .route-skeleton-grid .skeleton { grid-column: auto; height: 7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-progress { display: none; }
+  .route-loader::before { animation: none; }
+  .page-heading::after { animation: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}

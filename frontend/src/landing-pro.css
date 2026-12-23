@@ -1,0 +1,69 @@
+/* AgroTrust landing page: hero slideshow, directional reveal and large-screen polish.
+   Loaded after landing.css + landing-fx.css; purely additive. */
+
+/* ---------- hero slideshow: cross-fading scenery + sliding copy ---------- */
+.hero-landscape { overflow: hidden; }
+.hero-landscape img { position: absolute; inset: 0; opacity: 0; transition: opacity 1.15s cubic-bezier(.2, .7, .2, 1); will-change: opacity; }
+.hero-landscape img.is-active { opacity: 1; }
+.hero-landscape img[data-slide="1"] { object-position: 50% 48%; }
+.hero-landscape img[data-slide="2"] { object-position: 50% 44%; }
+.hero-lens img { animation: hero-lens-in .85s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hero-lens-in { from { opacity: 0; } }
+.hero-panel-inner { position: relative; z-index: 1; }
+.field-landing .hero-panel-inner h1 .fx-line > span { animation: fx-line .9s cubic-bezier(.2, .7, .2, 1) both; }
+.field-landing .hero-panel-inner h1 .fx-line:nth-of-type(2) > span { animation-delay: .13s; }
+.field-landing .hero-panel-inner .field-kicker { animation: fx-up .55s cubic-bezier(.2, .7, .2, 1) .05s both; }
+.field-landing .hero-panel-inner .hero-description { animation: fx-up .62s cubic-bezier(.2, .7, .2, 1) .14s both; }
+.field-landing .hero-panel-inner .field-button { animation: fx-up .55s cubic-bezier(.2, .7, .2, 1) .22s both, fx-glow 3.2s ease-in-out 2.4s infinite; }
+.hero-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: .85rem 1.1rem; }
+
+/* slide selectors, integrated into the editorial panel */
+.hero-slide-controls { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.45rem; }
+.hero-dots { display: flex; align-items: center; gap: .45rem; }
+.hero-dots button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 2rem; padding: .35rem .62rem; overflow: hidden; border: 1px solid #243d3030; border-radius: 999px; background: #f5f3ea9c; color: #243d30; font: 700 .66rem var(--mono); letter-spacing: .08em; cursor: pointer; transition: background .3s, color .3s, border-color .3s, transform .3s cubic-bezier(.3, 1.5, .5, 1), padding .3s; }
+.hero-dots button:hover { transform: translateY(-2px); border-color: #243d3088; background: #fffdf5; }
+.hero-dots button:focus-visible, .hero-autoplay:focus-visible { outline: 3px solid #b68a49; outline-offset: 3px; }
+.hero-dots button.is-active { padding-inline: .82rem; background: #243d30; color: #f5f3ea; border-color: #243d30; }
+.hero-dots button i { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: #b7c88b; transform: scaleX(0); transform-origin: left; }
+.hero-dots button.is-active i { animation: hero-dot-progress 6.2s linear both; }
+.hero-autoplay { display: inline-flex; align-items: center; gap: .32rem; min-height: 2rem; padding: .35rem .68rem; border: 1px solid #243d3030; border-radius: 999px; background: transparent; color: #243d30; font: 700 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .25s, border-color .25s, transform .25s cubic-bezier(.3, 1.5, .5, 1); }
+.hero-autoplay:hover { transform: translateY(-2px); border-color: #243d3088; background: #fffdf57a; }
+.field-hero[data-autoplay="false"] .hero-dots button.is-active i { animation: none; transform: scaleX(0); }
+.hero-panel:hover .hero-dots button.is-active i,
+.hero-panel:focus-within .hero-dots button.is-active i,
+.field-hero:has(.hero-ui:hover) .hero-dots button.is-active i,
+.field-hero:has(.hero-ui:focus-within) .hero-dots button.is-active i { animation-play-state: paused; }
+@keyframes hero-dot-progress { to { transform: scaleX(1); } }
+.hero-glass-copy { animation: hero-copy .55s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hero-copy { from { opacity: 0; transform: translateY(.55rem); } }
+
+/* ---------- directional scroll reveals + restored card tilt ---------- */
+.field-landing .field-crop:nth-child(1)[data-rv="out"] { transform: perspective(900px) translate3d(-2.6rem, 1.8rem, 0) rotateY(7deg); opacity: 0; }
+.field-landing .field-crop:nth-child(2)[data-rv="out"] { transform: perspective(900px) translate3d(0, 2.7rem, 0) scale(.96); opacity: 0; }
+.field-landing .field-crop:nth-child(3)[data-rv="out"] { transform: perspective(900px) translate3d(2.6rem, 1.8rem, 0) rotateY(-7deg); opacity: 0; }
+.field-landing .field-crop[data-rv="in"],
+.field-landing .fx-step[data-rv="in"] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); opacity: 1; filter: none; }
+.field-landing .fx-step[data-rv="out"] { opacity: 0; }
+.fx-marquee { box-shadow: inset 0 1px 0 #ffffff14, 0 18px 30px -26px #0b1a10; }
+.fx-marquee li::after { animation: fx-spin-diamond 6s linear infinite; }
+@keyframes fx-spin-diamond { to { transform: rotate(225deg); } }
+
+/* ---------- large desktop / PC layout refinements ---------- */
+@media (min-width: 1440px) {
+  .field-landing { padding-top: 1.15rem; }
+  .field-hero { min-height: clamp(42rem, 86svh, 57rem); border-radius: 2.2rem; }
+  .hero-panel { width: min(100%, 43rem); padding: clamp(2.2rem, 3.2vw, 3.4rem); }
+  .hero-panel h1 { font-size: clamp(3.5rem, 4.2vw, 4.6rem); }
+  .hero-description { max-width: 35ch; font-size: 1.08rem; line-height: 1.5; }
+  .hero-glass { width: min(100%, 18rem); padding: 1.1rem 1.2rem; }
+  .field-heading h2, .reel-header h2, .footer-call h2 { line-height: 1.02; }
+}
+@media (min-width: 1800px) {
+  .field-hero { max-width: 118rem; margin-inline: auto; }
+  .field-section { padding-block: clamp(4.5rem, 5.5vw, 7rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-landscape img { transition: none; }
+  .fx-marquee li::after, .hero-glass-copy, .hero-lens img { animation: none; }
+}

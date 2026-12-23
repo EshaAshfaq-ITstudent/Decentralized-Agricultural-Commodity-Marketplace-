@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, QrCode, Truck, Wallet, Warehouse, Wheat } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Pause, Play, QrCode, Truck, Wallet, Warehouse, Wheat } from "lucide-react";
 import { rpc } from "./chain";
 import mark from "./harvest-mark.svg";
 import "./landing.css";
 import "./landing-fx.css";
+import "./landing-pro.css";
 
 const crops = [
   { name: "Wheat", note: "Bread wheat", photo: "wheat", route: "/auctions" },
@@ -24,6 +25,38 @@ const demos = [
 ];
 const repo = "https://github.com/EshaAshfaq-ITstudent/Decentralized-Agricultural-Commodity-Marketplace-";
 const photo = (name: string) => "/harvest/" + name + ".webp";
+const heroSlides = [
+  {
+    kicker: "The Harvest Exchange",
+    title: ["From soil", "to settlement."],
+    description: "Trade agricultural commodities with visible bids, traceable lots, and grain quality you can verify.",
+    action: "Explore the Exchange",
+    to: "/auctions",
+    image: "daylight",
+    glassTitle: "Quality you can trace",
+    glassText: "Check the issuer and current status of an on-chain certificate.",
+  },
+  {
+    kicker: "Quality intelligence",
+    title: ["Quality you", "can verify."],
+    description: "Upload a wheat kernel for an advisory assessment, then let an authorized inspector certify the lot on chain.",
+    action: "Open Grain Lab",
+    to: "/quality",
+    image: "lab",
+    glassTitle: "Inspector approved",
+    glassText: "Image intelligence advises. The authorized inspector makes the decision.",
+  },
+  {
+    kicker: "Warehouse to passport",
+    title: ["Trace every", "handover."],
+    description: "Tokenized warehouse receipts, custody checkpoints and public QR passports keep each lot's journey visible.",
+    action: "Trace the supply chain",
+    to: "/warehouse",
+    image: "field",
+    glassTitle: "Public verification",
+    glassText: "Anyone can scan a lot and verify its certificate, receipt and custody trail.",
+  },
+];
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return <span className={"harvest-brand" + (compact ? " compact" : "")}><img src={mark} alt="" width="36" height="36" /><span>agrotrust</span></span>;
@@ -138,6 +171,9 @@ function CountStat({ to, label }: { to: number; label: string }) {
 export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: string) => void }) {
   const hero = useRef<HTMLElement>(null);
   const [demo, setDemo] = useState(0);
+  const [heroSlide, setHeroSlide] = useState(0);
+  const [heroEpoch, setHeroEpoch] = useState(0);
+  const [autoplay, setAutoplay] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const technology = useRotation(() => setDemo((current) => (current + 1) % demos.length), 3800);
   const [localChain, setLocalChain] = useState(false);
   useEffect(() => {
@@ -147,6 +183,33 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
     }).catch(() => {});
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    const section = hero.current;
+    if (!section || !autoplay) return;
+    let timer = 0;
+    let visible = false;
+    let disposed = false;
+    const paused = () => document.hidden || !!section.querySelector(".hero-ui:hover, .hero-ui:focus-within");
+    function wait(delay: number) { window.clearTimeout(timer); timer = window.setTimeout(tick, delay); }
+    function tick() {
+      if (disposed || !visible) return;
+      if (paused()) { wait(250); return; }
+      setHeroSlide((current) => (current + 1) % heroSlides.length);
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) wait(6200);
+      else window.clearTimeout(timer);
+    }, { threshold: .25 });
+    observer.observe(section);
+    return () => { disposed = true; observer.disconnect(); window.clearTimeout(timer); };
+  }, [heroSlide, heroEpoch, autoplay]);
+
+  const showHeroSlide = (index: number) => {
+    setHeroSlide(index);
+    setHeroEpoch((current) => current + 1);
+  };
 
   useEffect(() => {
     const canvas = hero.current;
@@ -224,14 +287,16 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
     return () => { io.disconnect(); removeEventListener("scroll", onScroll); root.removeEventListener("pointermove", tilt); root.removeEventListener("pointerout", untilt); };
   }, []);
 
+  const activeHero = heroSlides[heroSlide];
+
   return <div className="field-landing" id="page-top">
     <div className="fx-progress" aria-hidden="true" />
     <main id="main-content">
-      <section className="field-hero" ref={hero} aria-labelledby="landing-title">
+      <section className="field-hero" ref={hero} data-hero-slide={heroSlide} data-autoplay={autoplay ? "true" : "false"} aria-labelledby="landing-title">
         <div className="fx-dust" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
-        <div className="hero-landscape"><img src={photo("daylight")} alt="" fetchPriority="high" /></div>
+        <div className="hero-landscape" aria-hidden="true">{heroSlides.map((slide, index) => <img key={slide.image} src={photo(slide.image)} alt="" data-slide={index} className={index === heroSlide ? "is-active" : ""} fetchPriority={index === 0 ? "high" : "low"} loading={index === 0 ? "eager" : "lazy"} decoding="async" />)}</div>
         <div className="hero-mid" aria-hidden="true"><img src={photo("stalks")} alt="" /></div>
-        <div className="hero-lens" aria-hidden="true"><img src={photo("daylight")} alt="" /></div>
+        <div className="hero-lens" aria-hidden="true"><img key={activeHero.image} src={photo(activeHero.image)} alt="" /></div>
         <div className="hero-front" aria-hidden="true"><img src={photo("stalks")} alt="" /></div>
         <header className="field-header hero-ui">
           <Link to="/" aria-label="AgroTrust home"><Brand /></Link>
@@ -239,12 +304,26 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
           <div className="hero-nav-actions"><select value={theme} onChange={(event) => onTheme(event.target.value)} aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select><Link className="field-button" viewTransition to="/overview">Open workspace <ArrowUpRight size={15} /></Link></div>
         </header>
         <div className="hero-panel hero-ui" id="about">
-          <p className="field-kicker"><Wheat size={16} /> The Harvest Exchange</p>
-          <h1 id="landing-title"><span className="fx-line"><span>From soil</span></span><br /><span className="fx-line"><span>to settlement.</span></span></h1>
-          <p className="hero-description">Trade agricultural commodities with visible bids, traceable lots, and grain quality you can verify.</p>
-          <Link className="field-button hero-magnetic" viewTransition to="/auctions">Explore the Exchange <ArrowUpRight size={19} /></Link>
+          <div className="hero-panel-inner" key={heroSlide}>
+            <p className="field-kicker"><Wheat size={16} /> {activeHero.kicker}</p>
+            <h1 id="landing-title"><span className="fx-line"><span>{activeHero.title[0]}</span></span><br /><span className="fx-line"><span>{activeHero.title[1]}</span></span></h1>
+            <p className="hero-description">{activeHero.description}</p>
+            <div className="hero-cta-row">
+              <Link className="field-button hero-magnetic" viewTransition to={activeHero.to}>{activeHero.action} <ArrowUpRight size={19} /></Link>
+            </div>
+          </div>
+          <div className="hero-slide-controls">
+            <div className="hero-dots" role="group" aria-label="Hero slides">
+              {heroSlides.map((slide, index) => <button key={slide.kicker} type="button" aria-label={"Show slide " + (index + 1) + ": " + slide.kicker} aria-current={index === heroSlide ? "true" : undefined} className={index === heroSlide ? "is-active" : ""} onClick={() => showHeroSlide(index)}>
+                <span>0{index + 1}</span><i aria-hidden="true" />
+              </button>)}
+            </div>
+            <button type="button" className="hero-autoplay" aria-label={autoplay ? "Pause hero slideshow" : "Play hero slideshow"} aria-pressed={!autoplay} onClick={() => setAutoplay((current) => !current)}>
+              {autoplay ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}<span>{autoplay ? "Pause" : "Play"}</span>
+            </button>
+          </div>
         </div>
-        <aside className="hero-glass hero-ui"><BadgeCheck size={22} aria-hidden="true" /><div><strong>Quality you can trace</strong><p>Check the issuer and current status of an on-chain certificate.</p></div></aside>
+        <aside className="hero-glass hero-ui" aria-live={autoplay ? "off" : "polite"}><BadgeCheck size={22} aria-hidden="true" /><div key={heroSlide} className="hero-glass-copy"><strong>{activeHero.glassTitle}</strong><p>{activeHero.glassText}</p></div></aside>
         <a className="hero-down hero-ui" href="#commodities" aria-label="Scroll to commodities"><ArrowDown size={23} /></a>
       </section>
       <section className="field-section field-catalog" id="commodities">
