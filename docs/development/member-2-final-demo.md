@@ -47,3 +47,7 @@ After approval, preserve full commit ancestry. Merge the base first and retarget
 Do not treat a chain confirmation as a payment settlement. Marketplace supplies canonical lots and eligibility. Escrow consumes confirmed winners and exact wei amounts. Warehouse attests custody and inspection handoff. Logistics uses settled shipment references.
 
 Cross-stack merge check: a simulated merge of the app delivery and the Hardhat patch found an add/add conflict in the root .gitignore. Preserve the union of both sets of exclusions at the first cross-stack conflict and rerun the ignored credential and artifact checks. The simulated merge with the CNN training branch was clean. No merge was applied.
+
+## Team MetaMask setup
+
+[Import the five funded development wallets and verify Inspector access](member-2-metamask-setup.md).
