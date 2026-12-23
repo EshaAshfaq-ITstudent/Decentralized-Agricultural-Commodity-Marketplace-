@@ -4,6 +4,7 @@ import { getAddress, isHexString, verifyMessage } from "ethers";
 
 const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImage = 5 * 1024 * 1024;
+const omitEvidence = { evidence: true };
 const lower = (address) => getAddress(address).toLowerCase();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -33,6 +34,8 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
     if (map.size >= 2048 && !map.has(key)) fail(429, "Try again later");
     map.set(key, { ...data, until: now + milliseconds });
   }
+
+  const imageBody = express.raw({ type: () => true, limit: maxImage });
 
   app.get("/health", (_req, res) => res.json({ status: "online" }));
 
@@ -76,13 +79,13 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
     if (all && !await chain.isInspector(req.wallet)) fail(403, "An authorized inspector is required");
     res.json(await db.inspection.findMany({
       where: all ? { OR: [{ status: "REQUESTED" }, { inspector: req.wallet }] } : { requester: req.wallet },
-      orderBy: { createdAt: "desc" }, take: 50,
+      orderBy: { createdAt: "desc" }, take: 50, omit: omitEvidence,
     }));
   });
 
   app.post("/inspections", authenticate, async (req, res) => {
     res.status(201).json(await db.inspection.create({
-      data: { requester: req.wallet, lotRef: digest(req.body?.lotRef) },
+      data: { requester: req.wallet, lotRef: digest(req.body?.lotRef) }, omit: omitEvidence,
     }));
   });
 
@@ -90,15 +93,55 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
     if (!uuid.test(req.params.id)) fail(400, "Invalid inspection ID");
     const changed = await db.inspection.updateMany({
       where: { id: req.params.id, status: "REQUESTED" },
-      data: { status: "APPROVED", inspector: req.wallet, reportHash: digest(req.body?.reportHash) },
+      data: { status: "APPROVED", inspector: req.wallet, reportHash: digest(req.body?.reportHash), remarks: decisionRemarks(req.body?.remarks) },
     });
     if (!changed.count) fail(409, "Inspection must be awaiting approval");
-    res.json(await db.inspection.findUnique({ where: { id: req.params.id } }));
+    res.json(await db.inspection.findUnique({ where: { id: req.params.id }, omit: omitEvidence }));
+  });
+
+  function decisionRemarks(value, required = false) {
+    const remarks = typeof value === "string" ? value.trim() : "";
+    if ((required && !remarks) || remarks.length > 1000) {
+      fail(400, "Enter inspection remarks of 1 to 1000 characters");
+    }
+    return remarks || null;
+  }
+
+  app.post("/inspections/:id/reject", authenticate, inspector, async (req, res) => {
+    if (!uuid.test(req.params.id)) fail(400, "Invalid inspection ID");
+    const changed = await db.inspection.updateMany({
+      where: { id: req.params.id, status: "REQUESTED" },
+      data: { status: "REJECTED", inspector: req.wallet, remarks: decisionRemarks(req.body?.remarks, true) },
+    });
+    if (!changed.count) fail(409, "Inspection must be awaiting a decision");
+    res.json(await db.inspection.findUnique({ where: { id: req.params.id }, omit: omitEvidence }));
+  });
+
+  app.get("/inspections/:id/evidence", authenticate, async (req, res) => {
+    if (!uuid.test(req.params.id)) fail(400, "Invalid inspection ID");
+    const access = { id: req.params.id, ...(!await chain.isInspector(req.wallet) && { requester: req.wallet }) };
+    const item = await db.inspection.findFirst({ where: access, select: { evidence: true, evidenceMime: true } });
+    if (!item?.evidence || !allowed.has(item.evidenceMime)) fail(404, "Inspection image not found");
+    res.set("Cache-Control", "no-store").set("X-Content-Type-Options", "nosniff");
+    res.type(item.evidenceMime).send(Buffer.from(item.evidence));
+  });
+
+  app.put("/inspections/:id/evidence", authenticate, imageBody, async (req, res) => {
+    if (!uuid.test(req.params.id)) fail(400, "Invalid inspection ID");
+    const where = { id: req.params.id, requester: req.wallet, status: "REQUESTED" };
+    const item = await db.inspection.findFirst({ where, select: { id: true } });
+    if (!item) fail(404, "An open inspection owned by this wallet is required");
+    const { mime, prediction } = await classifyEvidence(req);
+    const changed = await db.inspection.updateMany({
+      where, data: { evidence: req.body, evidenceMime: mime, prediction },
+    });
+    if (!changed.count) fail(409, "Inspection already decided");
+    res.json(await db.inspection.findUnique({ where: { id: item.id }, omit: omitEvidence }));
   });
 
   app.post("/inspections/:id/certificate", authenticate, inspector, async (req, res) => {
     if (!uuid.test(req.params.id)) fail(400, "Invalid inspection ID");
-    const item = await db.inspection.findUnique({ where: { id: req.params.id } });
+    const item = await db.inspection.findUnique({ where: { id: req.params.id }, omit: omitEvidence });
     if (!item || item.status !== "APPROVED" || item.inspector !== req.wallet) {
       fail(409, "Only the approving inspector may record a certificate for this approved inspection");
     }
@@ -113,7 +156,7 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
       data: { status: "CERTIFIED", certificateId: certificate.id, transactionHash },
     });
     if (!changed.count) fail(409, "Inspection already certified");
-    res.json(await db.inspection.findUnique({ where: { id: item.id } }));
+    res.json(await db.inspection.findUnique({ where: { id: item.id }, omit: omitEvidence }));
   });
 
   app.get("/certificates/:id", async (req, res) => {
@@ -123,7 +166,7 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
     res.json(entry);
   });
 
-  app.post("/predict", authenticate, express.raw({ type: () => true, limit: maxImage }), async (req, res) => {
+  async function classifyEvidence(req) {
     const mime = req.get("content-type");
     if (!allowed.has(mime) || !Buffer.isBuffer(req.body) || !req.body.length) fail(415, "Upload JPEG, PNG or WebP bytes");
     const form = new FormData();
@@ -133,7 +176,16 @@ export function createApp({ db, chain, modelUrl = "http://127.0.0.1:8000", reque
     catch { fail(503, "Prediction service is unavailable"); }
     const prediction = await response.json().catch(() => null);
     if (!response.ok) fail(response.status < 500 ? response.status : 503, prediction?.detail || "Prediction unavailable");
-    res.json({ ...prediction, advisory: true });
+    if (!prediction || !["healthy", "damage"].includes(prediction.label)
+        || !Number.isFinite(prediction.damage_score) || typeof prediction.model_version !== "string") {
+      fail(502, "Prediction service returned invalid data");
+    }
+    return { mime, prediction: { ...prediction, advisory: true } };
+  }
+
+  app.post("/predict", authenticate, imageBody, async (req, res) => {
+    const { prediction } = await classifyEvidence(req);
+    res.json(prediction);
   });
 
   app.get("/negotiations", authenticate, async (req, res) => {
