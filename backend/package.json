@@ -1,0 +1,1 @@
+{"name":"agrotrust-member2-api","private":true,"type":"module","scripts":{"start":"node --env-file-if-exists=.env server.mjs","test":"node --test","db:deploy":"prisma migrate deploy"},"dependencies":{"@prisma/client":"6.19.3","ethers":"6.17.0","express":"5.3.0","ws":"8.23.0"},"devDependencies":{"prisma":"6.19.3"},"overrides":{"ws":"8.23.0"}}
