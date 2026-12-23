@@ -1,19 +1,38 @@
-import { BrowserProvider, Contract, JsonRpcProvider, type Eip1193Provider, type InterfaceAbi } from "ethers";
+import { BrowserProvider, Contract, JsonRpcProvider, type InterfaceAbi } from "ethers";
+import { currentWallet, type Wallet } from "./wallets";
 
-export type Wallet = Eip1193Provider & { on?: (name: string, listener: () => void) => void; removeListener?: (name: string, listener: () => void) => void };
+export type { Wallet };
 export type Mode = "ForwardAuction" | "ReverseAuction";
 export type Deployment = { address: string; abi: InterfaceAbi; block: number };
 export type Listing = { creator: string; subjectRef: string; closesAt: bigint; status: bigint; priceLimit: bigint; leader: string; leadingPrice: bigint; leadingLotRef: string };
 
 export const rpc = new JsonRpcProvider("http://127.0.0.1:8545");
-export const wallet = () => (window as Window & { ethereum?: Wallet }).ethereum;
+/** The wallet the person selected (any EIP-6963 wallet), falling back to the first detected browser wallet. */
+export const wallet = () => currentWallet()?.provider;
+
+const localChain = { chainId: "0x7a69", chainName: "Hardhat Local", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["http://127.0.0.1:8545"] };
+
+async function switchToLocalChain(injected: Wallet) {
+  try {
+    await injected.request({ method: "wallet_switchEthereumChain", params: [{ chainId: localChain.chainId }] });
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    if (code === 4001) throw error; // the person declined the switch
+    // 4902 (or a wallet-specific code) means the network is unknown: offer to add it.
+    await injected.request({ method: "wallet_addEthereumChain", params: [localChain] });
+  }
+}
 
 export async function signer() {
   const injected = wallet();
-  if (!injected) throw new Error("Install MetaMask to submit transactions.");
-  const provider = new BrowserProvider(injected);
+  if (!injected) throw new Error("No browser wallet found. Install a wallet extension (MetaMask, Trust Wallet, Coinbase Wallet, Rabby, Brave Wallet, OKX and others) or open this page inside your wallet app's browser.");
+  let provider = new BrowserProvider(injected);
   if ((await provider.getNetwork()).chainId !== 31337n) {
-    throw new Error("Select the local Hardhat network (chain ID 31337) in MetaMask.");
+    try { await switchToLocalChain(injected); } catch { /* reported below if the chain is still wrong */ }
+    provider = new BrowserProvider(injected);
+    if ((await provider.getNetwork()).chainId !== 31337n) {
+      throw new Error("Select the local Hardhat network (chain ID 31337, RPC http://127.0.0.1:8545) in your wallet.");
+    }
   }
   return provider.getSigner();
 }
@@ -34,7 +53,7 @@ export async function deployments(): Promise<Record<Mode | "QualityCertificate",
 }
 
 export async function submitTransaction(action: () => Promise<{ hash: string; wait: () => Promise<unknown> }>, notify: (state: string) => void) {
-  notify("Confirm in MetaMask");
+  notify("Confirm in your wallet");
   try {
     const tx = await action();
     notify("Pending: " + tx.hash);
@@ -43,7 +62,7 @@ export async function submitTransaction(action: () => Promise<{ hash: string; wa
   } catch (error) {
     const rejected = !!error && typeof error === "object" && "code" in error
       && (error.code === "ACTION_REJECTED" || error.code === 4001);
-    notify(rejected ? "Rejected in MetaMask" : "Failed: " + (error instanceof Error ? error.message : String(error)));
+    notify(rejected ? "Rejected in your wallet" : "Failed: " + (error instanceof Error ? error.message : String(error)));
   }
 }
 

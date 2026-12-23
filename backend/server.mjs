@@ -24,7 +24,7 @@ let marketplace;
 try { marketplace = await connectMarketplace(JSON.parse(await readFile(marketplaceFile, "utf8"))); }
 catch (error) { console.warn("Marketplace routes disabled:", error.code === "ENOENT" ? "no local-marketplace.json (run deploy-marketplace.mjs)" : error.message); }
 const server = createServer(createApp({ db, chain, supply, marketplace, modelUrl: process.env.AGROTRUST_MODEL_URL,
-  deliveryUrl: process.env.AGROTRUST_DELIVERY_URL, priceUrl: process.env.AGROTRUST_PRICE_URL }));
+  riskUrl: process.env.AGROTRUST_RISK_URL, deliveryUrl: process.env.AGROTRUST_DELIVERY_URL, priceUrl: process.env.AGROTRUST_PRICE_URL }));
 const ws = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 server.on("upgrade", (request, socket, head) => {
   if (request.url !== "/bids" || request.headers.origin !== (process.env.AGROTRUST_UI_ORIGIN ?? "http://127.0.0.1:5173")
