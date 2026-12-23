@@ -8,3 +8,4 @@ cache/
 .env.*
 !.env.example
 .venv/
+frontend/public/local-deployment.json
