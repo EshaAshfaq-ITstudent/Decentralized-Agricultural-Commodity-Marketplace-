@@ -18,11 +18,12 @@ server.on("upgrade", (request, socket, head) => {
       || ws.clients.size >= 100) return socket.destroy();
   ws.handleUpgrade(request, socket, head, (client) => ws.emit("connection", client, request));
 });
-chain.watchBids((bid) => {
+const stopWatching = await chain.watchBids((bid) => {
   for (const client of ws.clients) {
     if (client.readyState !== 1) continue;
     if (client.bufferedAmount > 64 * 1024) client.terminate();
     else client.send(JSON.stringify({ event: "BidAccepted", ...bid }));
   }
 });
+server.once("close", stopWatching);
 server.listen(3001, "127.0.0.1", () => console.log("Member 2 API online at http://127.0.0.1:3001"));

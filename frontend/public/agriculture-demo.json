@@ -1,0 +1,5 @@
+[
+  {"reference":"agrotrust-demo-v1/wheat-2400kg-grade-a","mode":"ForwardAuction","commodity":"Punjab bread wheat","quantity":"2,400 kg","grade":"Grade A (demo)","owner":"Riverbend Growers","participant":"Crescent Flour Mill","limitEth":"0.42","leadingEth":"0.46","creatorIndex":3,"participantIndex":4},
+  {"reference":"agrotrust-demo-v1/basmati-1200kg-premium","mode":"ForwardAuction","commodity":"Basmati paddy","quantity":"1,200 kg","grade":"Premium (demo)","owner":"Canal View Cooperative","participant":"Crescent Flour Mill","limitEth":"0.31","leadingEth":"0.34","creatorIndex":5,"participantIndex":4},
+  {"reference":"agrotrust-demo-v1/maize-5000kg-feed-grade","mode":"ReverseAuction","commodity":"Yellow maize","quantity":"5,000 kg","grade":"Feed grade (demo)","owner":"Greenfield Feed Works","participant":"Riverbend Growers","limitEth":"0.78","leadingEth":"0.69","creatorIndex":6,"participantIndex":3}
+]

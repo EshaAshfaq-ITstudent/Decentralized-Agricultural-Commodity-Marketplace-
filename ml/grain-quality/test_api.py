@@ -36,6 +36,14 @@ class QualityApiTests(unittest.TestCase):
         self.assertEqual(self.upload(b"not an image").status_code, 415)
         self.assertEqual(self.upload(b"x" * (MAX_BYTES + 1)).status_code, 413)
 
+    def test_total_multipart_size_is_bounded(self):
+        result = self.client.post("/predict", files={
+            "image": ("test.png", b"x", "image/png"),
+            "extra": ("unrelated.bin", b"x" * (MAX_BYTES + 128 * 1024)),
+        })
+        self.assertEqual(result.status_code, 413)
+        self.assertIn("multipart size", result.json()["detail"])
+
     def test_missing_model_is_unavailable(self):
         with TestClient(create_app(Path(self.folder) / "missing.npz")) as client:
             self.assertEqual(client.get("/health").status_code, 503)
