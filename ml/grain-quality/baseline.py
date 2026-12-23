@@ -8,7 +8,8 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image
+from image_features import rgb_image, thumbnail_features
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, confusion_matrix
@@ -46,10 +47,10 @@ def load_data(directory):
                 if not marker:
                     raise ValueError(f"Missing source-photo identifier in {name}")
                 with Image.open(BytesIO(archive.read(name))) as image:
-                    rgb = ImageOps.exif_transpose(image).convert("RGB")
+                    rgb = rgb_image(image)
                     digest = sha256(f"{rgb.size}:".encode() + rgb.tobytes()).digest()
-                    thumbnail = ImageOps.pad(rgb, (24, 24), color="white")
-                features.append(np.asarray(thumbnail, dtype=np.float32).reshape(-1) / 255)
+
+                features.append(thumbnail_features(rgb))
                 labels.append(LABELS[category])
                 groups.append(group)
                 digests.append(digest)
@@ -98,3 +99,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archives", type=Path, help="Directory containing WheatVision v1 ZIP files")
     evaluate(parser.parse_args().archives)
+

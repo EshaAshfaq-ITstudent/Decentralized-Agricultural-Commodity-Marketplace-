@@ -1,0 +1,23 @@
+name: Quality slice
+on:
+  pull_request:
+    paths: ['frontend/**', 'ml/grain-quality/**', '.github/workflows/quality.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install -r ml/grain-quality/requirements-api.txt
+      - run: python -m unittest discover -s ml/grain-quality -p test_api.py
