@@ -1,0 +1,77 @@
+/* Dynamic layer: additive motion and the live trace dock. Uses the existing theme tokens only. */
+.trace-dock { position: fixed; right: 1rem; bottom: 1rem; z-index: 25; display: grid; justify-items: end; gap: .6rem; font-size: .8rem; color: var(--text); }
+.trace-toggle { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); box-shadow: 0 12px 30px -14px #000a; cursor: pointer; }
+.trace-toggle b { font-family: "IBM Plex Mono", monospace; min-width: 2ch; }
+.trace-toggle[data-busy="true"] svg { animation: trace-spin 1s linear infinite; color: var(--action); }
+.trace-panel { width: min(26rem, calc(100vw - 2rem)); max-height: min(34rem, calc(100vh - 6rem)); display: flex; flex-direction: column; gap: .75rem; padding: .9rem; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); box-shadow: 0 30px 60px -25px #000c; animation: trace-in .25s ease both; }
+.trace-panel header { display: flex; justify-content: space-between; align-items: center; }
+.trace-panel header button { cursor: pointer; }
+.trace-route { display: grid; gap: .45rem; }
+.trace-source { color: var(--muted); }
+.trace-lane { position: relative; display: flex; justify-content: flex-end; align-items: center; height: 1.5rem; }
+.trace-lane::before { content: ""; position: absolute; left: 0; right: 7rem; top: 50%; border-top: 1px dashed var(--border); }
+.trace-lane span { width: 6.4rem; padding: .1rem .4rem; border: 1px solid var(--border); border-radius: .4rem; text-align: center; transition: border-color .3s; }
+.trace-lane[data-state="ok"] span { border-color: #b7c88b; }
+.trace-lane[data-state="bad"] span { border-color: #e0806a; }
+.trace-packet { position: absolute; left: 0; top: calc(50% - .22rem); width: .44rem; height: .44rem; border-radius: 50%; background: #b7c88b; box-shadow: 0 0 10px #b7c88b; animation: trace-travel .7s ease-in-out both; }
+.trace-lane[data-state="bad"] .trace-packet { background: #e0806a; box-shadow: 0 0 10px #e0806a; }
+.trace-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin: 0; }
+.trace-stats div { padding: .4rem; border: 1px solid var(--border); border-radius: .5rem; }
+.trace-stats dt { color: var(--muted); font-size: .7rem; }
+.trace-stats dd { margin: 0; font-family: "IBM Plex Mono", monospace; }
+.trace-log { overflow: auto; margin: 0; padding: 0; list-style: none; min-height: 5rem; font-family: "IBM Plex Mono", monospace; font-size: .7rem; }
+.trace-log li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; padding: .35rem 0; border-top: 1px solid var(--border); animation: trace-in .3s ease both; }
+.trace-log b, .trace-log small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.trace-log small, .trace-log time { color: var(--muted); }
+.trace-log em { font-style: normal; }
+.trace-log li[data-state="bad"] em { color: #e0806a; }
+:root[data-theme="dark"] .trace-log li[data-state="ok"] em { color: #b7c88b; }
+
+/* cards rise in one after another; `translate` leaves existing hover transforms alone */
+:where(.route-view .panel) { position: relative; } /* zero specificity: the sticky trade ticket keeps its position */
+.route-view .panel { animation: trace-rise .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+.route-view .panel:nth-of-type(2) { animation-delay: .08s; }
+.route-view .panel:nth-of-type(3) { animation-delay: .16s; }
+.route-view .panel:nth-of-type(n+4) { animation-delay: .24s; }
+.route-view .panel::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, #b7c88b 12%, transparent), transparent 70%); }
+.route-view .panel:hover::after { opacity: 1; }
+.sidebar nav a { transition: background .2s, translate .2s; }
+.sidebar nav a:hover { translate: 3px 0; }
+.primary, .secondary, .wallet-button { transition: translate .18s, filter .18s; }
+:is(.primary, .secondary, .wallet-button):hover:not(:disabled) { translate: 0 -1px; filter: brightness(1.08); }
+
+@keyframes trace-travel { from { left: 0; opacity: 0; } 15% { opacity: 1; } to { left: calc(100% - 7rem); opacity: 1; } }
+@keyframes trace-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes trace-rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes trace-spin { to { rotate: 360deg; } }
+@media (max-width: 540px) { .trace-toggle span { display: none; } }
+@media print { .trace-dock { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .trace-panel, .trace-log li, .route-view .panel, .trace-toggle[data-busy="true"] svg { animation: none; }
+  .trace-packet { display: none; }
+}
+:root .toast, :root .sc-toast { bottom: 4.5rem; } /* keep messages clear of the trace button */
+
+/* dashboard and section strips */
+.live-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.1rem; margin: .4rem 0 1.2rem; padding: .55rem .9rem; border: 1px solid var(--border); border-radius: .7rem; background: var(--surface); font: .75rem "IBM Plex Mono", monospace; }
+.live-strip i { width: .5rem; height: .5rem; border-radius: 50%; background: #b7c88b; animation: live-ping 1.6s ease-out infinite; }
+.live-strip[data-state="offline"] i { background: #e0806a; animation: none; }
+.live-strip b { display: inline-block; animation: trace-in .4s ease; }
+.live-strip a { margin-left: auto; text-decoration: underline; }
+.dash { display: grid; gap: 1rem; }
+.dash-kpis { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.dash-kpis span { color: var(--muted); font-size: .8rem; display: block; }
+.dash-kpis strong, .dash-big { font: 600 2rem "IBM Plex Mono", monospace; }
+.dash-row { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); }
+.dash-bars { display: flex; align-items: flex-end; gap: 3px; height: 8rem; margin-top: 1rem; }
+.dash-bars i { flex: 1; border-radius: 3px 3px 0 0; background: linear-gradient(#b7c88b, #b68a49); transition: height .6s cubic-bezier(.2, .7, .2, 1); }
+.dash-modules { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.dash-modules .panel { display: grid; gap: .6rem; align-content: start; }
+.dash-modules header, .dash-feed-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.dash-meter { height: .35rem; border-radius: 1rem; background: var(--border); overflow: hidden; }
+.dash-meter i { display: block; height: 100%; background: #b7c88b; transition: width .7s; }
+.dash-feed { list-style: none; margin: .6rem 0 0; padding: 0; }
+.dash-feed li { display: grid; grid-template-columns: 1.4fr 1fr .6fr auto; gap: .7rem; padding: .55rem 0; border-top: 1px solid var(--border); font-size: .85rem; animation: trace-in .45s ease both; }
+@keyframes live-ping { 0% { box-shadow: 0 0 0 0 #b7c88bcc; } 100% { box-shadow: 0 0 0 .55rem #b7c88b00; } }
+@media (max-width: 640px) { .dash-feed li { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .live-strip i, .live-strip b, .dash-feed li { animation: none; } }

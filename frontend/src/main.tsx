@@ -1,3 +1,4 @@
+import "./trace";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/ibm-plex-mono/latin-400.css";
@@ -14,6 +15,8 @@ import "./style.css";
 import "./supply-fx.css";
 import "./workspace-motion.css";
 import "./market-live.css";
+import { LiveTrace } from "./LiveTrace";
+import { Dashboard, SectionStrip } from "./Dashboard";
 
 const Auctions = lazy(() => import("./Auctions").then((module) => ({ default: module.Auctions })));
 const Workspace = lazy(() => import("./Workspace").then((module) => ({ default: module.Workspace })));
@@ -32,6 +35,7 @@ const PriceBoardPage = lazy(() => import("./PriceBoard").then((module) => ({ def
 
 const navigation = [
   { label: "Overview", to: "/overview", icon: ChartNoAxesCombined },
+  { label: "Dashboard", to: "/dashboard", icon: Activity },
   { label: "Direct marketplace", to: "/market", icon: Leaf },
   { label: "My lots", to: "/my-lots", icon: PackageSearch },
   { label: "Price outlook", to: "/prices", icon: ChartNoAxesCombined },
@@ -53,14 +57,14 @@ const navigation = [
   { label: "Disputes", to: "/disputes", icon: Gavel },
   { label: "Risk review", to: "/risk", icon: ClipboardCheck },
 ];
-const groups: Record<number, string> = { 0: "Workspace", 1: "Marketplace & participants", 5: "Auction house", 10: "Quality intelligence", 14: "Supply chain", 18: "Payments and risk" };
+const groups: Record<number, string> = { 0: "Workspace", 2: "Marketplace & participants", 6: "Auction house", 11: "Quality intelligence", 15: "Supply chain", 19: "Payments and risk" };
 const ownWalletRoutes = ["/market", "/my-lots", "/roles", "/warehouse", "/shipments", "/passport", "/wallet"];
 
 const legacy: Record<string, string> = { "#auctions": "/auctions", "#quality": "/quality", "#inspections": "/inspections" };
 if (location.pathname === "/" && legacy[location.hash]) history.replaceState(null, "", legacy[location.hash]);
 
 function Heading({ title, description }: { title: string; description: string }) {
-  return <header className="page-heading"><h1>{title}</h1><p>{description}</p></header>;
+  return <><header className="page-heading"><h1>{title}</h1><p>{description}</p></header><SectionStrip /></>;
 }
 
 function RouteLoading() {
@@ -171,6 +175,7 @@ function Shell() {
           <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
             <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/market">Direct lots</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
             <Auctions view="overview" account={effectiveAccount} /></>} />
+          <Route path="/dashboard" element={<><Heading title="Live dashboard" description="Confirmed on-chain activity across every AgroTrust module." /><Dashboard /></>} />
           <Route path="/market" element={<><Heading title="Direct marketplace" description="Browse inspector-verified whole lots and reserve at a fixed price on chain." /><DirectMarketPage initialTab="catalogue" /></>} />
           <Route path="/my-lots" element={<><Heading title="My lots" description="Register a lot on chain, follow inspection and list it for direct sale." /><DirectMarketPage initialTab="lots" /></>} />
           <Route path="/prices" element={<><Heading title="Price outlook" description="Explore recorded price history and a clearly labelled decision-support forecast." /><PriceBoardPage /></>} />
@@ -203,4 +208,4 @@ function Shell() {
   </div>;
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><BrowserRouter><Shell /></BrowserRouter></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><BrowserRouter><Shell /><LiveTrace /></BrowserRouter></StrictMode>);
