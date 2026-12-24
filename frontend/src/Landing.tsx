@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Pause, Play, QrCode, Truck, Wallet, Warehouse, Wheat } from "lucide-react";
 import { rpc } from "./chain";
+import { ChainBackdrop } from "./ChainBackdrop";
 import mark from "./harvest-mark.svg";
 import "./landing.css";
 import "./landing-fx.css";
 import "./landing-pro.css";
+import "./landing-chain.css";
 
 const crops = [
   { name: "Wheat", note: "Bread wheat", photo: "wheat", route: "/auctions" },
@@ -60,6 +62,38 @@ const heroSlides = [
 
 export function Brand({ compact = false }: { compact?: boolean }) {
   return <span className={"harvest-brand" + (compact ? " compact" : "")}><img src={mark} alt="" width="36" height="36" /><span>agrotrust</span></span>;
+}
+
+/** Animated on-chain ledger mesh laid over the hero landscape. */
+function HeroNetwork() {
+  const nodes = [
+    [90, 300, 5], [230, 250, 4], [370, 330, 6], [520, 250, 4], [660, 320, 5], [810, 240, 6], [950, 310, 4], [1090, 250, 5],
+    [160, 480, 3], [430, 470, 4], [740, 480, 3], [1010, 470, 4],
+  ];
+  return <div className="hero-chain" aria-hidden="true">
+    <svg viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <g className="hero-chain-paths">
+        <path d="M90 300 L230 250 L370 330 L520 250 L660 320 L810 240 L950 310 L1090 250" />
+        <path d="M230 250 L160 480 L430 470 L520 250" />
+        <path d="M660 320 L740 480 L1010 470 L950 310" />
+        <path className="is-alt" d="M370 330 L430 470" />
+        <path className="is-alt" d="M810 240 L1010 470" />
+        <path className="is-alt" d="M950 310 L1090 250" />
+      </g>
+      <g className="hero-chain-blocks">
+        <rect x="730" y="118" width="54" height="54" rx="12" />
+        <rect x="1000" y="168" width="42" height="42" rx="10" />
+        <rect x="556" y="78" width="34" height="34" rx="8" />
+        <rect x="322" y="182" width="28" height="28" rx="7" />
+      </g>
+      <g className="hero-chain-nodes">
+        {nodes.map(([cx, cy, r], index) => <g key={index} style={{ "--n": index } as CSSProperties}>
+          <circle cx={cx} cy={cy} r={r + 9} className="halo" />
+          <circle cx={cx} cy={cy} r={r} className="core" />
+        </g>)}
+      </g>
+    </svg>
+  </div>;
 }
 
 function useRotation(advance: () => void, delay: number) {
@@ -290,6 +324,7 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
   const activeHero = heroSlides[heroSlide];
 
   return <div className="field-landing" id="page-top">
+    <ChainBackdrop variant="landing" />
     <div className="fx-progress" aria-hidden="true" />
     <main id="main-content">
       <section className="field-hero" ref={hero} data-hero-slide={heroSlide} data-autoplay={autoplay ? "true" : "false"} aria-labelledby="landing-title">
@@ -298,6 +333,7 @@ export function Landing({ theme, onTheme }: { theme: string; onTheme: (value: st
         <div className="hero-mid" aria-hidden="true"><img src={photo("stalks")} alt="" /></div>
         <div className="hero-lens" aria-hidden="true"><img key={activeHero.image} src={photo(activeHero.image)} alt="" /></div>
         <div className="hero-front" aria-hidden="true"><img src={photo("stalks")} alt="" /></div>
+        <HeroNetwork />
         <header className="field-header hero-ui">
           <Link to="/" aria-label="AgroTrust home"><Brand /></Link>
           <nav aria-label="Public navigation"><a href="#how-it-works">The journey</a><a href="#technology">Technology</a><Link to="/auctions">Marketplace</Link></nav>

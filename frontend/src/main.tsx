@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, QrCode, Truck, Wallet, Warehouse as WarehouseIcon, X } from "lucide-react";
 import { useOwnWallet } from "./agroWallet";
+import { ChainBackdrop } from "./ChainBackdrop";
+import { ChainTicker } from "./ChainTicker";
 import { signer, wallet } from "./chain";
 import { WalletPicker } from "./WalletPicker";
 import { useWalletSelection } from "./wallets";
@@ -14,6 +16,7 @@ import "./style.css";
 import "./supply-fx.css";
 import "./workspace-motion.css";
 import "./market-live.css";
+import "./chain-fx.css";
 
 const Auctions = lazy(() => import("./Auctions").then((module) => ({ default: module.Auctions })));
 const Workspace = lazy(() => import("./Workspace").then((module) => ({ default: module.Workspace })));
@@ -143,6 +146,7 @@ function Shell() {
 
   if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
   return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
+    <ChainBackdrop />
     <a className="skip-link" href="#main-content">Skip to content</a>
     <div className="route-progress" key={route.pathname} aria-hidden="true" />
     {menu && <button className="drawer-backdrop" aria-label="Close navigation" onClick={() => setMenu(false)} />}
@@ -165,6 +169,7 @@ function Shell() {
         <div className="breadcrumbs"><button className="menu-toggle secondary" aria-controls="workspace-navigation" aria-expanded={menu} aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={19} /> : <Menu size={19} />}</button><span className="breadcrumb-root">Workspace</span><ChevronRight className="breadcrumb-root" size={14} /><strong>{crumb}</strong></div>
         <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{showOwnWallet ? <NavLink className="wallet-button" to="/wallet" title={ownWallet.unlocked ? "AgroTrust wallet unlocked" : "Open your AgroTrust wallet"}><Wallet size={18} aria-hidden="true" />{ownWalletLabel}</NavLink> : <><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><WalletPicker /><button className="wallet-button" disabled={connecting} onClick={() => void connect()}>{activeWallet?.icon ? <img src={activeWallet.icon} alt="" width="20" height="20" /> : <Wallet size={20} aria-hidden="true" />}{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect wallet"}</button></>}</div>
       </header>
+      <ChainTicker />
       {walletNotice && <div className="toast" role="alert"><span>{walletNotice}</span><button aria-label="Dismiss wallet message" onClick={() => setWalletNotice("")}><X size={17} /></button></div>}
       <main id="main-content" className="main-content">
         <Suspense fallback={<RouteLoading />}><div key={route.pathname} className="route-view"><Routes>

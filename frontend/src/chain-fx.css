@@ -1,0 +1,463 @@
+/* AgroTrust workspace: blockchain-style ambient motion + deep dark glass layer.
+   Loaded last in main.tsx. Additive only; every moving effect is disabled for reduced motion. */
+
+/* ---------- dark ledger palette ---------- */
+:root[data-theme=dark] {
+  --page: #050b08;
+  --surface: #0b1711;
+  --elevated: #10231a;
+  --text: #effaf2;
+  --muted: #93ad9d;
+  --border: #1d3528;
+  --action: #9df2c0;
+  --on-action: #06130c;
+  --selected: #123021;
+  --side: #060e0a;
+  --side-text: #effaf2;
+  --side-muted: #89a493;
+  --side-active: #0f2519;
+  --focus: #9df2c0;
+  --success: #9df2c0;
+  --warning: #f6c784;
+  --error: #ff9da4;
+  --info: #8fd8ff;
+  --chain-mint: #7df5b5;
+  --chain-lime: #c6ff86;
+  --chain-gold: #f7b566;
+  --chain-cyan: #62e6d2;
+  --chain-line: rgba(125, 245, 181, .16);
+  --chain-glow: rgba(118, 246, 178, .24);
+}
+
+html[data-theme=dark] body { background: #050b08; }
+
+/* ---------- live ledger backdrop ---------- */
+.chain-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+.chain-backdrop canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: .9;
+}
+.chain-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  z-index: 0;
+  background:
+    radial-gradient(36rem 28rem at 86% 8%, color-mix(in srgb, var(--chain-mint, #7df5b5) 18%, transparent), transparent 62%),
+    radial-gradient(34rem 26rem at 6% 88%, color-mix(in srgb, var(--chain-gold, #f7b566) 13%, transparent), transparent 64%);
+  animation: chain-orb 20s ease-in-out infinite alternate;
+}
+.chain-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--chain-mint, #7df5b5) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--chain-mint, #7df5b5) 7%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 50% 32%, #000 0%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 32%, #000 0%, transparent 76%);
+  animation: chain-grid-drift 26s linear infinite;
+}
+:root:not([data-theme=dark]) .chain-backdrop canvas { opacity: .62; }
+:root:not([data-theme=dark]) .chain-backdrop::before {
+  background:
+    radial-gradient(36rem 28rem at 86% 8%, rgba(54, 106, 82, .12), transparent 62%),
+    radial-gradient(34rem 26rem at 6% 88%, rgba(182, 138, 73, .1), transparent 64%);
+}
+@keyframes chain-orb {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 2%, 0) scale(1.08); }
+}
+@keyframes chain-grid-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 64px 64px, 64px 64px; }
+}
+
+/* ---------- shell layering so content floats above the ledger ---------- */
+.app-shell { position: relative; isolation: isolate; background: transparent; }
+.app-shell > .chain-backdrop { z-index: 0; }
+.app-shell > .sidebar { z-index: 20; }
+.workspace-shell { position: relative; z-index: 1; }
+html[data-theme=dark] .workspace-shell { background: transparent; }
+
+/* ---------- sidebar: glass rail with a travelling edge glow ---------- */
+html[data-theme=dark] .sidebar {
+  background: linear-gradient(180deg, rgba(7, 19, 13, .94), rgba(4, 11, 8, .9));
+  border-right: 1px solid rgba(125, 245, 181, .12);
+  box-shadow: 22px 0 70px -40px #000, inset -1px 0 0 rgba(125, 245, 181, .05);
+  backdrop-filter: blur(22px) saturate(135%);
+}
+html[data-theme=dark] .sidebar::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--chain-mint), var(--chain-gold), transparent);
+  background-size: 100% 220%;
+  opacity: .55;
+  animation: chain-rail 7s linear infinite;
+  pointer-events: none;
+}
+@keyframes chain-rail {
+  from { background-position: 0 -110%; }
+  to { background-position: 0 110%; }
+}
+html[data-theme=dark] .sidebar .brand .harvest-brand img {
+  filter: drop-shadow(0 0 12px rgba(125, 245, 181, .45));
+  animation: chain-brand 5.5s ease-in-out infinite alternate;
+}
+@keyframes chain-brand {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-2px) rotate(4deg); }
+}
+html[data-theme=dark] .sidebar nav a {
+  border: 1px solid transparent;
+  transition: background .25s, color .25s, transform .25s cubic-bezier(.2, .7, .2, 1), border-color .25s, box-shadow .3s;
+}
+html[data-theme=dark] .sidebar nav a:hover {
+  transform: translateX(4px);
+  border-color: rgba(125, 245, 181, .14);
+  background: linear-gradient(90deg, rgba(125, 245, 181, .12), rgba(125, 245, 181, .02));
+  box-shadow: 0 0 24px -14px var(--chain-mint);
+}
+html[data-theme=dark] .sidebar nav a.active {
+  background: linear-gradient(90deg, rgba(125, 245, 181, .17), rgba(125, 245, 181, .025));
+  border-color: rgba(125, 245, 181, .18);
+  color: #f5fff8;
+  box-shadow: inset 0 0 24px rgba(125, 245, 181, .05);
+}
+html[data-theme=dark] .sidebar nav a.active::before {
+  background: linear-gradient(180deg, var(--chain-lime), var(--chain-mint));
+  box-shadow: 0 0 12px var(--chain-mint);
+}
+html[data-theme=dark] .sidebar-foot { border-top-color: rgba(125, 245, 181, .12); }
+html[data-theme=dark] .sidebar-foot .collapse-control,
+html[data-theme=dark] .sidebar-foot small { color: var(--side-muted); }
+
+/* ---------- topbar + live ledger tape ---------- */
+html[data-theme=dark] .topbar {
+  background: rgba(7, 17, 12, .72);
+  border-bottom-color: rgba(125, 245, 181, .1);
+  box-shadow: 0 18px 50px -38px #000;
+  backdrop-filter: blur(20px) saturate(140%);
+}
+html[data-theme=dark] .topbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(125, 245, 181, .75), rgba(247, 181, 102, .55), transparent);
+  background-size: 200% 100%;
+  opacity: .7;
+  animation: chain-beam-x 6s linear infinite;
+  pointer-events: none;
+}
+@keyframes chain-beam-x {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.chain-ticker {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 68%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+html[data-theme=dark] .chain-ticker {
+  background: rgba(4, 12, 8, .72);
+  border-bottom-color: rgba(125, 245, 181, .08);
+  backdrop-filter: blur(12px);
+}
+.chain-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: chain-ticker-scroll 38s linear infinite;
+  will-change: transform;
+}
+.chain-ticker:hover .chain-ticker-track { animation-play-state: paused; }
+.chain-ticker ul { display: flex; flex: none; margin: 0; padding: 0; list-style: none; }
+.chain-ticker li {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .5rem 1.4rem;
+  font: 500 .64rem/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.chain-ticker li::before {
+  content: "";
+  width: .34rem;
+  height: .34rem;
+  flex: none;
+  transform: rotate(45deg);
+  background: var(--chain-gold, #b68a49);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--chain-gold, #b68a49) 75%, transparent);
+}
+.chain-ticker li:nth-child(2n)::before {
+  background: var(--chain-mint, #346a52);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--chain-mint, #346a52) 75%, transparent);
+}
+.chain-ticker li b { color: var(--action); font-weight: 600; }
+html[data-theme=dark] .chain-ticker li { color: #7f9d8c; }
+html[data-theme=dark] .chain-ticker li b { color: var(--chain-mint); text-shadow: 0 0 14px rgba(125, 245, 181, .35); }
+@keyframes chain-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* ---------- headings, copy and ambient glow ---------- */
+html[data-theme=dark] .page-heading h1 {
+  background: linear-gradient(100deg, #f7fff9 12%, var(--chain-mint) 44%, #f6d79b 78%, #f7fff9 100%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chain-title 9s ease-in-out infinite alternate;
+}
+@keyframes chain-title {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+html[data-theme=dark] .page-heading p { color: #9bb5a5; }
+html[data-theme=dark] .page-heading::after {
+  background: linear-gradient(90deg, var(--chain-lime), var(--chain-mint), var(--chain-gold));
+  box-shadow: 0 0 16px rgba(125, 245, 181, .45);
+}
+html[data-theme=dark] .breadcrumbs { color: #cfe4d6; }
+html[data-theme=dark] .breadcrumb-root { color: #8ba797; }
+
+/* ---------- glass panels and cards ---------- */
+html[data-theme=dark] .panel,
+html[data-theme=dark] .sc-panel,
+html[data-theme=dark] .m3-card,
+html[data-theme=dark] .mkt-card,
+html[data-theme=dark] .mkt-lot-card {
+  background: linear-gradient(155deg, rgba(14, 33, 23, .86), rgba(6, 17, 12, .82));
+  border-color: rgba(125, 245, 181, .14);
+  box-shadow: 0 26px 64px -46px #000, inset 0 1px 0 rgba(255, 255, 255, .04);
+  backdrop-filter: blur(14px) saturate(125%);
+}
+html[data-theme=dark] .panel:hover,
+html[data-theme=dark] .sc-panel:hover,
+html[data-theme=dark] .m3-card:hover,
+html[data-theme=dark] .mkt-card:hover,
+html[data-theme=dark] .mkt-lot-card:hover {
+  border-color: rgba(125, 245, 181, .36);
+  box-shadow: 0 32px 70px -44px rgba(0, 0, 0, .95), 0 0 44px -26px rgba(125, 245, 181, .55), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-theme=dark] .sc-panel::after {
+  background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 0%), rgba(125, 245, 181, .1), transparent 65%);
+}
+html[data-theme=dark] .mkt-card::before {
+  background: linear-gradient(90deg, var(--chain-mint), var(--chain-lime) 32%, var(--chain-gold) 62%, transparent 92%);
+  background-size: 220% 100%;
+  animation: chain-beam-x 7s linear infinite;
+  opacity: .9;
+}
+html[data-theme=dark] .mkt-card-icon {
+  background: linear-gradient(145deg, rgba(125, 245, 181, .18), rgba(125, 245, 181, .04));
+  color: var(--chain-mint);
+  box-shadow: inset 0 0 0 1px rgba(125, 245, 181, .16);
+}
+html[data-theme=dark] .mkt-hero,
+html[data-theme=dark] .auc-hero,
+html[data-theme=dark] .sc-hero {
+  border: 1px solid rgba(125, 245, 181, .13);
+  box-shadow: 0 34px 90px -50px rgba(0, 0, 0, .95), 0 0 60px -38px rgba(125, 245, 181, .55);
+}
+html[data-theme=dark] .mkt-hero {
+  border-color: rgba(125, 245, 181, .16);
+}
+html[data-theme=dark] .mkt-hero-stat,
+html[data-theme=dark] .auc-hero-stats > div,
+html[data-theme=dark] .sc-kpi {
+  background: linear-gradient(155deg, rgba(15, 35, 25, .78), rgba(7, 19, 13, .78));
+  border-color: rgba(125, 245, 181, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+html[data-theme=dark] .sc-kpi { transition: border-color .25s, box-shadow .3s, transform .3s cubic-bezier(.2, .7, .2, 1); }
+html[data-theme=dark] .sc-kpi:hover {
+  transform: translateY(-3px);
+  border-color: rgba(125, 245, 181, .35);
+  box-shadow: 0 20px 46px -28px rgba(125, 245, 181, .38);
+}
+html[data-theme=dark] .sc-kpi::after {
+  background: linear-gradient(115deg, transparent 35%, rgba(125, 245, 181, .12) 50%, transparent 65%);
+}
+html[data-theme=dark] .sc-panel > h2::after,
+html[data-theme=dark] .panel h2::after {
+  background: linear-gradient(90deg, var(--chain-mint), var(--chain-gold));
+  box-shadow: 0 0 10px rgba(125, 245, 181, .4);
+}
+
+/* ---------- buttons, chips and forms ---------- */
+html[data-theme=dark] .primary,
+html[data-theme=dark] .wallet-button {
+  background: linear-gradient(135deg, #b7ffd0, var(--chain-mint) 55%, #78e7a8);
+  color: #04130b;
+  border: 1px solid rgba(198, 255, 134, .35);
+  box-shadow: 0 16px 34px -20px rgba(125, 245, 181, .75), inset 0 1px 0 rgba(255, 255, 255, .4);
+  transition: transform .22s cubic-bezier(.2, .7, .2, 1), box-shadow .3s, filter .2s;
+}
+html[data-theme=dark] .primary:hover:not(:disabled),
+html[data-theme=dark] .wallet-button:hover {
+  background: linear-gradient(135deg, #cbffd9, #8ff7be 55%, #7ce9ac);
+  transform: translateY(-2px);
+  box-shadow: 0 22px 44px -20px rgba(125, 245, 181, .85), 0 0 26px -8px rgba(125, 245, 181, .55);
+  filter: saturate(1.08);
+}
+html[data-theme=dark] .secondary {
+  background: rgba(125, 245, 181, .06);
+  border-color: rgba(125, 245, 181, .24);
+  color: var(--text);
+  transition: background .22s, border-color .22s, transform .22s, box-shadow .3s;
+}
+html[data-theme=dark] .secondary:hover {
+  background: rgba(125, 245, 181, .13);
+  border-color: rgba(125, 245, 181, .48);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px -22px rgba(125, 245, 181, .65);
+}
+html[data-theme=dark] .theme-select,
+html[data-theme=dark] .sc-pill {
+  background: rgba(8, 22, 15, .78);
+  color: #dff5e7;
+  border: 1px solid rgba(125, 245, 181, .2);
+}
+html[data-theme=dark] .network-pill {
+  background: rgba(125, 245, 181, .1);
+  color: #b7f5cf;
+  border: 1px solid rgba(125, 245, 181, .18);
+}
+html[data-theme=dark] .wrong-network {
+  background: rgba(247, 181, 102, .14);
+  color: #f9d09a;
+  border-color: rgba(247, 181, 102, .3);
+}
+html[data-theme=dark] input,
+html[data-theme=dark] select,
+html[data-theme=dark] textarea {
+  background: rgba(5, 15, 10, .78);
+  border-color: rgba(125, 245, 181, .18);
+  color: var(--text);
+}
+html[data-theme=dark] input::placeholder,
+html[data-theme=dark] textarea::placeholder { color: #6f8b7b; }
+html[data-theme=dark] input:focus,
+html[data-theme=dark] select:focus,
+html[data-theme=dark] textarea:focus {
+  border-color: var(--chain-mint);
+  box-shadow: 0 0 0 3px rgba(125, 245, 181, .16), 0 0 24px -12px rgba(125, 245, 181, .7);
+  outline-color: transparent;
+}
+html[data-theme=dark] .notice {
+  background: rgba(125, 245, 181, .07);
+  border: 1px solid rgba(125, 245, 181, .15);
+}
+
+/* ---------- tables, lists and dialogs ---------- */
+html[data-theme=dark] table th {
+  background: rgba(125, 245, 181, .06);
+  color: #b7e7cb;
+  border-bottom-color: rgba(125, 245, 181, .14);
+}
+html[data-theme=dark] table td { border-bottom-color: rgba(125, 245, 181, .09); }
+html[data-theme=dark] table tbody tr { transition: background .2s, box-shadow .25s, transform .25s; }
+html[data-theme=dark] table tbody tr:hover {
+  background: rgba(125, 245, 181, .055);
+  box-shadow: inset 3px 0 0 var(--chain-mint);
+}
+html[data-theme=dark] .table-link { color: var(--chain-mint); }
+html[data-theme=dark] .confirm-dialog {
+  background: linear-gradient(155deg, #0f2318, #07130d);
+  border-color: rgba(125, 245, 181, .22);
+  color: var(--text);
+  box-shadow: 0 30px 90px -30px #000, 0 0 60px -34px rgba(125, 245, 181, .5);
+}
+html[data-theme=dark] .confirm-dialog::backdrop {
+  background: rgba(2, 8, 5, .78);
+  backdrop-filter: blur(6px);
+}
+html[data-theme=dark] .toast {
+  background: linear-gradient(155deg, rgba(15, 36, 25, .96), rgba(6, 18, 12, .96));
+  color: var(--text);
+  border: 1px solid rgba(125, 245, 181, .24);
+  box-shadow: 0 22px 60px -26px #000, 0 0 40px -24px rgba(125, 245, 181, .55);
+  backdrop-filter: blur(16px);
+}
+html[data-theme=dark] .route-loader {
+  background: rgba(9, 25, 17, .82);
+  border-color: rgba(125, 245, 181, .2);
+  color: #c5eed6;
+}
+
+/* ---------- subtle glow ring on focused controls ---------- */
+html[data-theme=dark] :focus-visible {
+  outline-color: var(--chain-mint);
+  outline-offset: 3px;
+}
+
+/* ---------- scroll reveal for content cards on long pages ---------- */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .panel,
+    .sc-panel,
+    .mkt-card,
+    .mkt-lot-card,
+    .m3-card {
+      animation: chain-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 34%;
+    }
+    @keyframes chain-reveal {
+      from { opacity: 0; translate: 0 22px; }
+      to { opacity: 1; translate: 0 0; }
+    }
+  }
+}
+
+/* ---------- scrollbar and selection ---------- */
+html[data-theme=dark] * { scrollbar-color: #28503b #07110c; }
+html[data-theme=dark] ::selection {
+  background: rgba(125, 245, 181, .28);
+  color: #ffffff;
+}
+
+@media print {
+  .chain-backdrop, .chain-ticker { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain-backdrop::before,
+  .chain-backdrop::after,
+  .chain-ticker-track,
+  .sidebar::after,
+  .sidebar .brand .harvest-brand img,
+  .topbar::after,
+  .mkt-card::before {
+    animation: none !important;
+  }
+  .chain-ticker { mask-image: none; -webkit-mask-image: none; }
+  .chain-ticker-track { width: 100%; }
+  .chain-ticker ul { flex-wrap: wrap; }
+  .chain-ticker ul[aria-hidden="true"] { display: none; }
+  .panel, .sc-panel, .mkt-card, .mkt-lot-card, .m3-card { animation: none !important; }
+}
