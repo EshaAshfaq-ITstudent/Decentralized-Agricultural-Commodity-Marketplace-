@@ -197,7 +197,7 @@ export function WalletPanel() {
     <header><p className="sc-live"><span className="sc-dot" data-tone={netTone} aria-hidden="true" />{network === "ok" ? "Local chain 31337 connected" : network === "wrong" ? "Wrong network" : network === "offline" ? "Local node offline" : "Checking network"}</p>
       <h2 id="wallet-title"><WalletIcon size={20} aria-hidden="true" style={{ display: "inline", marginRight: ".4rem" }} />AgroTrust wallet</h2></header>
     <p className="sc-note">Your key is created and kept in this browser, encrypted with your password. AgroTrust needs no browser extension and never sees your key, only signed messages and transactions. This is a prototype wallet for test tokens: never put real funds in it.</p>
-    {network === "offline" && <p className="sc-note" data-tone="bad" role="alert">The local blockchain node is not reachable at http://127.0.0.1:8545. Start Hardhat first.</p>}
+    {network === "offline" && <p className="sc-note" data-tone="bad" role="alert">The local blockchain node is not reachable at http://127.0.0.1:8545, so balances and transactions are paused. You can still create or unlock your wallet in this browser; start Hardhat before sending transactions.</p>}
     {network === "wrong" && <p className="sc-note" data-tone="warn" role="alert">The node on port 8545 is not chain 31337. Transactions are disabled.</p>}
 
     {wallet.unlocked ? <>

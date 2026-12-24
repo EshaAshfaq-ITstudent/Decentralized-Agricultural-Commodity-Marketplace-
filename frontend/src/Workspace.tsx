@@ -93,6 +93,7 @@ export function Workspace({ view: tab }: { view: "inspections" | "negotiations" 
     if (!item.reportHash) throw new Error("Approve a report before issuing.");
     const local = await deployments();
     const walletSigner = await signer();
+    if (!walletSigner.provider) throw new Error("No blockchain provider is available. Unlock your wallet and start the local node.");
     const block = await walletSigner.provider.getBlock("latest");
     if (!block) throw new Error("Could not read chain time.");
     const registry = new Contract(local.QualityCertificate.address, local.QualityCertificate.abi, walletSigner);

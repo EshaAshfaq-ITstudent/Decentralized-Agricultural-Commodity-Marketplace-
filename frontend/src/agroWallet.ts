@@ -43,6 +43,8 @@ let snapshot = compute();
 function emit() { snapshot = compute(); listeners.forEach((listener) => listener()); }
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const useOwnWallet = () => useSyncExternalStore(subscribe, () => snapshot);
+export const isWalletUnlocked = () => !!unlocked;
+export const hasStoredWallet = () => !!stored();
 
 function touch() {
   window.clearTimeout(idleTimer);

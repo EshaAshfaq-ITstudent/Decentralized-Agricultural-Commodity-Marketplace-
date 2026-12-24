@@ -4,7 +4,7 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import { Brand, Landing } from "./Landing";
 import { lazy, Suspense, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Activity, ArrowUpRight, BadgeCheck, ChartNoAxesCombined, ChevronRight, ClipboardCheck, FlaskConical, Gavel, Handshake, Leaf, Menu, PackageSearch, QrCode, Truck, Wallet, Warehouse as WarehouseIcon, X } from "lucide-react";
 import { useOwnWallet } from "./agroWallet";
 import { signer, wallet } from "./chain";
@@ -79,6 +79,7 @@ function AuctionDetail({ reverse = false }: { reverse?: boolean }) {
 
 function Shell() {
   const route = useLocation();
+  const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
   const [compact, setCompact] = useState(() => localStorage.getItem("agrotrust-sidebar") === "compact");
   const [theme, setTheme] = useState(() => localStorage.getItem("agrotrust-theme") ?? "dark");
@@ -98,6 +99,7 @@ function Shell() {
   const [connecting, setConnecting] = useState(false);
   const { id: walletId, wallets: detectedWallets } = useWalletSelection();
   const activeWallet = detectedWallets.find((entry) => entry.id === walletId);
+  const effectiveAccount = ownWallet.unlocked ? ownWallet.address : account;
 
   useEffect(() => {
     const provider = wallet();
@@ -118,6 +120,11 @@ function Shell() {
   useEffect(() => { setMenu(false); if (route.hash === "#create-auction") requestAnimationFrame(() => document.getElementById("create-auction")?.scrollIntoView()); else window.scrollTo(0, 0); }, [route.pathname, route.hash]);
 
   async function connect() {
+    if (!activeWallet && !wallet()) {
+      // No extension installed: use the built-in AgroTrust wallet instead of showing an error.
+      navigate("/wallet");
+      return;
+    }
     setConnecting(true);
     setWalletNotice("");
     try {
@@ -130,6 +137,9 @@ function Shell() {
   const crumb = navigation.find((item) => item.to === route.pathname)?.label
     ?? (route.pathname.startsWith("/invoices/") ? "Invoice" : route.pathname.startsWith("/reverse/") ? "Reverse auction" : route.pathname.startsWith("/auctions/") ? "Forward auction" : route.pathname.startsWith("/passport") ? "Commodity passport" :"Certificate verification");
   const ownRoute = ownWalletRoutes.some((prefix) => route.pathname.startsWith(prefix));
+  const ownWalletLabel = ownWallet.address ? ownWallet.address.slice(0, 6) + "..." + ownWallet.address.slice(-4) + (ownWallet.unlocked ? "" : " (locked)") : (ownRoute ? "AgroTrust wallet" : "Connect wallet");
+  // Prefer the built-in AgroTrust wallet when no extension is available or a stored wallet exists; an already connected extension still takes priority.
+  const showOwnWallet = ownRoute || ownWallet.unlocked || !activeWallet || (!account && !!ownWallet.address);
 
   if (route.pathname === "/") return <Landing theme={theme} onTheme={setTheme} />;
   return <div className={"app-shell" + (compact ? " compact-shell" : "")}>
@@ -153,24 +163,24 @@ function Shell() {
     <div className="workspace-shell">
       <header className="topbar">
         <div className="breadcrumbs"><button className="menu-toggle secondary" aria-controls="workspace-navigation" aria-expanded={menu} aria-label={menu ? "Close navigation" : "Open navigation"} onClick={() => setMenu(!menu)}>{menu ? <X size={19} /> : <Menu size={19} />}</button><span className="breadcrumb-root">Workspace</span><ChevronRight className="breadcrumb-root" size={14} /><strong>{crumb}</strong></div>
-        <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{ownRoute ? <NavLink className="wallet-button" to="/wallet"><Wallet size={18} aria-hidden="true" />{ownWallet.address ? ownWallet.address.slice(0, 6) + "..." + ownWallet.address.slice(-4) + (ownWallet.unlocked ? "" : " (locked)") : "AgroTrust wallet"}</NavLink> : <><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><WalletPicker /><button className="wallet-button" disabled={connecting} onClick={() => void connect()}>{activeWallet?.icon ? <img src={activeWallet.icon} alt="" width="20" height="20" /> : <Wallet size={20} aria-hidden="true" />}{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect wallet"}</button></>}</div>
+        <div className="top-actions"><select aria-label="Color theme" className="theme-select" value={theme} onChange={(event) => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{showOwnWallet ? <NavLink className="wallet-button" to="/wallet" title={ownWallet.unlocked ? "AgroTrust wallet unlocked" : "Open your AgroTrust wallet"}><Wallet size={18} aria-hidden="true" />{ownWalletLabel}</NavLink> : <><span className={"network-pill" + (network && network !== "0x7a69" ? " wrong-network" : "")}>{network && network !== "0x7a69" ? "Wrong network" : "Local test network"}</span><WalletPicker /><button className="wallet-button" disabled={connecting} onClick={() => void connect()}>{activeWallet?.icon ? <img src={activeWallet.icon} alt="" width="20" height="20" /> : <Wallet size={20} aria-hidden="true" />}{connecting ? "Connecting..." : account ? account.slice(0, 6) + "..." + account.slice(-4) : "Connect wallet"}</button></>}</div>
       </header>
       {walletNotice && <div className="toast" role="alert"><span>{walletNotice}</span><button aria-label="Dismiss wallet message" onClick={() => setWalletNotice("")}><X size={17} /></button></div>}
       <main id="main-content" className="main-content">
         <Suspense fallback={<RouteLoading />}><div key={route.pathname} className="route-view"><Routes>
           <Route path="/overview" element={<><Heading title="Trading overview" description="Follow confirmed bids, live auctions and upcoming deadlines." />
             <div className="overview-shortcuts"><NavLink className="primary" to="/auctions#create-auction">Create auction</NavLink><NavLink className="secondary" to="/auctions">Marketplace</NavLink><NavLink className="secondary" to="/market">Direct lots</NavLink><NavLink className="secondary" to="/quality">Assess grain</NavLink></div>
-            <Auctions view="overview" account={account} /></>} />
+            <Auctions view="overview" account={effectiveAccount} /></>} />
           <Route path="/market" element={<><Heading title="Direct marketplace" description="Browse inspector-verified whole lots and reserve at a fixed price on chain." /><DirectMarketPage initialTab="catalogue" /></>} />
           <Route path="/my-lots" element={<><Heading title="My lots" description="Register a lot on chain, follow inspection and list it for direct sale." /><DirectMarketPage initialTab="lots" /></>} />
           <Route path="/prices" element={<><Heading title="Price outlook" description="Explore recorded price history and a clearly labelled decision-support forecast." /><PriceBoardPage /></>} />
           <Route path="/roles" element={<><Heading title="Participant roles" description="Check on-chain participant roles and, as registry admin, grant or revoke them." /><DirectMarketPage initialTab="roles" /></>} />
-          <Route path="/live" element={<><Heading title="Live auctions" description="Follow open forward and reverse auctions on the local network." /><Auctions key="live" view="market" account={account} liveOnly /></>} />
-          <Route path="/auctions" element={<><Heading title="Auction marketplace" description="Browse confirmed listings, compare leading prices, and create a sale." /><Auctions view="market" account={account} /></>} />
+          <Route path="/live" element={<><Heading title="Live auctions" description="Follow open forward and reverse auctions on the local network." /><Auctions key="live" view="market" account={effectiveAccount} liveOnly /></>} />
+          <Route path="/auctions" element={<><Heading title="Auction marketplace" description="Browse confirmed listings, compare leading prices, and create a sale." /><Auctions view="market" account={effectiveAccount} /></>} />
           <Route path="/auctions/:id" element={<AuctionDetail />} />
-          <Route path="/reverse" element={<><Heading title="Reverse auction requests" description="Open a purchase request and compare offers from suppliers." /><Auctions key="reverse" view="market" direction="ReverseAuction" account={account} /></>} />
+          <Route path="/reverse" element={<><Heading title="Reverse auction requests" description="Open a purchase request and compare offers from suppliers." /><Auctions key="reverse" view="market" direction="ReverseAuction" account={effectiveAccount} /></>} />
           <Route path="/reverse/:id" element={<AuctionDetail reverse />} />
-          <Route path="/activity" element={<><Heading title="My trading activity" description="Review confirmed bids and offers from your connected wallet." /><Auctions view="activity" account={account} /></>} />
+          <Route path="/activity" element={<><Heading title="My trading activity" description="Review confirmed bids and offers from your connected wallet." /><Auctions view="activity" account={effectiveAccount} /></>} />
           <Route path="/negotiations" element={<><Heading title="Negotiation workspace" description="Discuss terms with the other wallet in a private trading thread." /><Workspace key="negotiations" view="negotiations" /></>} />
           <Route path="/quality" element={<><Heading title="AI grain quality assessment" description="Upload one wheat kernel for an advisory image assessment." /><QualityUpload /></>} />
           <Route path="/model-evaluation" element={<><Heading title="Model evaluation" description="See the measured comparison and the limits of the experimental model." /><ModelEvaluation /></>} />
@@ -182,8 +192,8 @@ function Shell() {
           <Route path="/passport" element={<><Heading title="QR commodity passport" description="Verify a batch's certificate, receipt and custody history without signing in." /><PassportPage /></>} />
           <Route path="/passport/:lotRef" element={<><Heading title="QR commodity passport" description="Public verification of the recorded history of one batch." /><PassportPage /></>} />
           <Route path="/wallet" element={<><Heading title="Wallet" description="Create, unlock and manage your built-in AgroTrust wallet." /><WalletRoute /></>} />
-          <Route path="/payments" element={<><Heading title="Escrow payments" description="Fund escrow, confirm delivery and withdraw released test ETH." /><Payments account={account} /></>} />
-          <Route path="/disputes" element={<><Heading title="Dispute resolution" description="Open a dispute with evidence or record an arbitrator decision." /><Disputes account={account} /></>} />
+          <Route path="/payments" element={<><Heading title="Escrow payments" description="Fund escrow, confirm delivery and withdraw released test ETH." /><Payments account={effectiveAccount} /></>} />
+          <Route path="/disputes" element={<><Heading title="Dispute resolution" description="Open a dispute with evidence or record an arbitrator decision." /><Disputes account={effectiveAccount} /></>} />
           <Route path="/invoices/:orderId" element={<><Heading title="Escrow invoice" description="A record generated from the confirmed on-chain order." /><InvoicePage /></>} />
           <Route path="/risk" element={<><Heading title="Risk review" description="Advisory transaction risk scores for authorized reviewers." /><RiskDashboard /></>} />
           <Route path="*" element={<Navigate to="/" replace />} />

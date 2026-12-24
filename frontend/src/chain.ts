@@ -24,8 +24,21 @@ async function switchToLocalChain(injected: Wallet) {
 }
 
 export async function signer() {
+  const own = await import("./agroWallet");
+  if (own.isWalletUnlocked()) return own.signerOrThrow();
   const injected = wallet();
-  if (!injected) throw new Error("No browser wallet found. Install a wallet extension (MetaMask, Trust Wallet, Coinbase Wallet, Rabby, Brave Wallet, OKX and others) or open this page inside your wallet app's browser.");
+  if (!injected) {
+    throw new Error(own.hasStoredWallet()
+      ? "Unlock your AgroTrust wallet on the My wallet page to continue."
+      : "No wallet connected. Create the built-in AgroTrust wallet on the My wallet page, or install a browser wallet extension.");
+  }
+  if (own.hasStoredWallet()) {
+    // A stored but locked AgroTrust wallet is shown in the top bar; only use an extension that is already authorised.
+    const accounts = await injected.request({ method: "eth_accounts" }).catch(() => null);
+    if (Array.isArray(accounts) && accounts.length === 0) {
+      throw new Error("Unlock your AgroTrust wallet on the My wallet page to continue.");
+    }
+  }
   let provider = new BrowserProvider(injected);
   if ((await provider.getNetwork()).chainId !== 31337n) {
     try { await switchToLocalChain(injected); } catch { /* reported below if the chain is still wrong */ }
